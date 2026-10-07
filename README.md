@@ -1,0 +1,77 @@
+# Czasomierz
+
+Mała aplikacja przypięta do paska zadań, która liczy czas pracy nad projektami — osobno dla
+każdej firmy i każdego projektu. Działa tak samo jak Podsumowywacz: Node.js bez żadnych
+dodatkowych bibliotek, nic nie wychodzi do internetu, wszystko zostaje na tym komputerze.
+
+## Instalacja (raz)
+
+1. Dwuklik na **`Instaluj.bat`**. Instalator:
+   - uruchamia Czasomierz w tle (bez czarnego okna),
+   - dodaje go do autostartu, więc po każdym włączeniu komputera jest od razu gotowy,
+   - tworzy skrót **Czasomierz** na pulpicie,
+   - otwiera aplikację w przeglądarce.
+2. Na górze strony kliknij **Zainstaluj** (albo ikonkę z plusem po prawej stronie paska
+   adresu) i w okienku zaznacz **Przypnij do paska zadań**.
+
+Od tej chwili Czasomierz ma własne okno z ikoną stopera na pasku zadań.
+
+Gdyby okno pokazało „Czasomierz jeszcze nie wystartował” — kliknij skrót na pulpicie
+albo `Czasomierz.vbs`. Autostart wyłącza **`Odinstaluj-autostart.bat`** (dane zostają).
+
+## Codzienna obsługa
+
+- **Kliknięcie w projekt** — zaczyna liczyć jego czas. Jeśli liczył się inny projekt,
+  zatrzymuje się sam, więc przeskok do innego zadania to jedno kliknięcie.
+- **■ Przerwa** — zatrzymuje liczenie. W czasie przerwy na górze jest przycisk
+  **▶ nazwa projektu**, który jednym kliknięciem wraca do ostatniego zadania.
+- **+ Nowy projekt** — wybierasz firmę (albo „+ nowa firma…”), wpisujesz nazwę
+  i **Utwórz i zacznij liczyć**. Pozostałe projekty czekają na liście, nic się nie gubi.
+- Chipy z nazwami firm u góry listy pokazują projekty tylko jednej firmy.
+- Pod **⋯** przy projekcie: zmiana nazwy, **dopisanie czasu ręcznie** (gdy zapomnisz
+  włączyć licznik) i **Projekt skończony** — projekt znika z listy, ale jego czas zostaje
+  w raporcie. Zakończone projekty są na dole listy i można je przywrócić.
+- Ołówek przy nazwie firmy zmienia jej nazwę.
+
+Liczony jest prawdziwy czas z zegara komputera: zapisuje się godzina, o której
+zaczynasz, i godzina, o której przerywasz. Przypadkowe kliknięcia krótsze niż 10 sekund
+nie zostają w raporcie.
+
+Na pasku zadań przy ikonie widać kropkę, kiedy licznik chodzi, a po najechaniu
+myszą — ile czasu trwa bieżąca sesja i nad czym.
+
+### Gdy komputer zaśnie albo się wyłączy
+
+Jeśli licznik był włączony, a komputer został uśpiony lub wyłączony, po powrocie pojawi się
+pytanie, co zrobić z tym czasem:
+
+- **Odlicz przerwę i licz dalej** — czas wyłączenia nie jest liczony, licznik chodzi dalej,
+- **Zakończ o …** — sesja kończy się w chwili wyłączenia,
+- **Pracowałam cały czas** — czas zostaje policzony w całości.
+
+## Raport
+
+Zakładka **Raport** pokazuje czas z podziałem na firmy i projekty: dziś, ten tydzień,
+ten miesiąc, poprzedni miesiąc, ten rok, wszystko albo wybrane dni. Kliknięcie w projekt
+rozwija listę sesji — każdą można poprawić (✎) albo usunąć.
+
+**⤓ Pobierz do Excela** zapisuje wybrany okres jako plik CSV.
+
+Niezależnie od tego raport **zapisuje się sam po każdej zmianie** w folderze `raporty`:
+
+| Plik | Zawartość |
+|---|---|
+| `czas-pracy-sesje.csv` | każda sesja: data, dzień tygodnia, firma, projekt, od–do, czas |
+| `czas-pracy-podsumowanie.csv` | suma dla każdego miesiąca, firmy i projektu |
+
+Pliki otwierają się w Excelu z polskimi znakami. Czas jest w dwóch postaciach:
+`2:35` i `2,58` (godziny dziesiętne — wygodne do mnożenia przez stawkę).
+Jeśli plik jest akurat otwarty w Excelu, zaktualizuje się przy następnej zmianie.
+
+## Gdzie są dane
+
+- `dane/czas.json` — wszystkie firmy, projekty i sesje,
+- `dane/kopie/` — kopia zapasowa z każdego dnia,
+- `raporty/` — pliki CSV.
+
+Dane i raporty nie trafiają do repozytorium.

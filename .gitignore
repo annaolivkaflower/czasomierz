@@ -1,0 +1,5 @@
+# Dane czasu pracy i raporty sa prywatne - zostaja tylko na tym komputerze
+dane/
+raporty/
+# Ikona dla skrotu - serwer tworzy ja sam przy starcie
+ikona.ico

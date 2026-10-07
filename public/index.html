@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Czasomierz</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/ikona-32.png">
+<meta name="theme-color" content="#2f7d6d">
+<style>
+  :root {
+    --tlo: #f4f5f3; --karta: #fff; --tekst: #1d2522; --przygaszony: #6b7470; --linia: #e2e5e2;
+    --akcent: #2f7d6d; --akcent-jasny: #e3f1ed; --stop: #c2410c; --stop-jasny: #fdeee6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --tlo: #161a19; --karta: #1f2523; --tekst: #e8ecea; --przygaszony: #93a09b; --linia: #2f3734;
+      --akcent: #4fb39b; --akcent-jasny: #1d3a33; --stop: #f07a45; --stop-jasny: #3a2419;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--tlo); color: var(--tekst); font: 14px/1.4 "Segoe UI", system-ui, sans-serif; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: none; }
+  .ukryty { display: none !important; }
+
+  /* --- karta "teraz" --- */
+  #teraz { position: sticky; top: 0; z-index: 5; padding: 14px 16px 12px; background: var(--karta); border-bottom: 1px solid var(--linia); }
+  .t-firma { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .t-projekt { font-size: 17px; font-weight: 600; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .t-rzad { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+  .t-zegar { font-size: 34px; font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: -.01em; line-height: 1; }
+  .t-info { color: var(--przygaszony); font-size: 12px; margin-top: 6px; }
+  .t-przycisk { margin-left: auto; padding: 10px 16px; border-radius: 10px; font-weight: 600; white-space: nowrap; }
+  .t-przycisk.stop { background: var(--stop); color: #fff; }
+  .t-przycisk.wznow { background: var(--akcent); color: #fff; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
+  .bezczynny .t-zegar { color: var(--przygaszony); }
+  .kropka { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; }
+  .liczy .kropka { animation: puls 1.6s infinite; }
+  @keyframes puls { 50% { opacity: .25; } }
+
+  /* --- zakladki --- */
+  nav { display: flex; gap: 4px; padding: 10px 16px 0; }
+  nav button { flex: 1; padding: 8px; border-radius: 8px; color: var(--przygaszony); font-weight: 600; }
+  nav button.wybrana { background: var(--karta); color: var(--tekst); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  main { padding: 12px 16px 40px; }
+
+  /* --- komunikaty --- */
+  .baner { margin: 10px 16px 0; padding: 12px; border-radius: 10px; background: var(--stop-jasny); }
+  .baner.info { background: var(--akcent-jasny); }
+  .baner p { margin: 0 0 8px; }
+  .baner .przyciski { display: flex; flex-wrap: wrap; gap: 6px; }
+  #blad { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 9; padding: 10px 12px; border-radius: 10px; background: var(--stop); color: #fff; }
+
+  /* --- przyciski ogolne --- */
+  .p { padding: 7px 12px; border-radius: 8px; background: var(--karta); border: 1px solid var(--linia); }
+  .p.glowny { background: var(--akcent); border-color: var(--akcent); color: #fff; font-weight: 600; }
+  .p.maly { padding: 4px 9px; font-size: 13px; }
+  .p.niebezp { color: var(--stop); }
+  .p:hover { filter: brightness(.97); }
+
+  /* --- filtr firm --- */
+  .chipy { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .chip { padding: 5px 11px; border-radius: 99px; background: var(--karta); border: 1px solid var(--linia); font-size: 13px; }
+  .chip.wybrany { background: var(--tekst); color: var(--tlo); border-color: var(--tekst); }
+
+  /* --- nowy projekt --- */
+  .nowy { width: 100%; padding: 11px; border: 1.5px dashed var(--linia); border-radius: 10px; color: var(--akcent); font-weight: 600; margin-bottom: 14px; }
+  .nowy:hover { border-color: var(--akcent); }
+  .formularz { background: var(--karta); border: 1px solid var(--linia); border-radius: 10px; padding: 12px; margin-bottom: 14px; display: grid; gap: 8px; }
+  .formularz label { display: grid; gap: 3px; font-size: 12px; color: var(--przygaszony); }
+  .formularz input, .formularz select { padding: 7px 9px; border: 1px solid var(--linia); border-radius: 7px; background: var(--tlo); font-size: 14px; }
+  .formularz .przyciski { display: flex; gap: 6px; flex-wrap: wrap; }
+  .rzad3 { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 6px; }
+
+  /* --- lista projektow --- */
+  .firma-naglowek { display: flex; align-items: center; gap: 8px; margin: 16px 0 6px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+  .firma-naglowek .suma { margin-left: auto; color: var(--przygaszony); font-weight: 500; text-transform: none; letter-spacing: 0; }
+  .firma-naglowek button { color: var(--przygaszony); padding: 0 4px; font-size: 13px; }
+  .proj { display: flex; align-items: center; gap: 10px; padding: 9px 8px 9px 0; background: var(--karta); border: 1px solid var(--linia); border-radius: 10px; margin-bottom: 6px; overflow: hidden; cursor: pointer; }
+  .proj:hover { border-color: var(--przygaszony); }
+  .proj .pasek { align-self: stretch; width: 4px; flex: none; }
+  .proj .tresc { flex: 1; min-width: 0; }
+  .proj .nazwa { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .proj .czasy { font-size: 12px; color: var(--przygaszony); font-variant-numeric: tabular-nums; }
+  .proj .graj { width: 34px; height: 34px; border-radius: 50%; background: var(--akcent-jasny); color: var(--akcent); font-size: 13px; flex: none; }
+  .proj .menu { width: 26px; height: 34px; color: var(--przygaszony); font-size: 18px; flex: none; }
+  .proj.aktywny { border-color: var(--akcent); box-shadow: 0 0 0 1px var(--akcent) inset; }
+  .proj.aktywny .graj { background: var(--stop); color: #fff; }
+  .opcje { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 10px 10px; }
+  .zakonczone-tytul { margin-top: 22px; color: var(--przygaszony); font-weight: 600; padding: 4px 0; }
+  .proj.zakonczony { opacity: .7; }
+  .pusto { color: var(--przygaszony); text-align: center; padding: 26px 10px; }
+
+  /* --- raport --- */
+  .okresy { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .zakres { display: flex; gap: 6px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+  .zakres input { padding: 5px 8px; border: 1px solid var(--linia); border-radius: 7px; background: var(--karta); }
+  .razem { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 12px; }
+  .razem b { font-size: 28px; font-weight: 300; font-variant-numeric: tabular-nums; }
+  .razem span { color: var(--przygaszony); }
+  .r-firma { background: var(--karta); border: 1px solid var(--linia); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+  .r-firma-tytul { display: flex; align-items: baseline; font-weight: 700; margin-bottom: 6px; }
+  .r-firma-tytul span:last-child { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .r-proj { padding: 5px 0; cursor: pointer; }
+  .r-proj-wiersz { display: flex; gap: 8px; }
+  .r-proj-wiersz span:last-child { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .r-belka { height: 4px; border-radius: 2px; background: var(--linia); margin-top: 3px; overflow: hidden; }
+  .r-belka i { display: block; height: 100%; border-radius: 2px; }
+  .sesje { margin: 6px 0 4px; border-left: 2px solid var(--linia); padding-left: 10px; cursor: default; }
+  .sesja { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0; font-variant-numeric: tabular-nums; }
+  .sesja .kiedy { flex: 1; }
+  .sesja .ile { color: var(--przygaszony); }
+  .sesja button { color: var(--przygaszony); font-size: 12px; padding: 2px 4px; }
+  .sesja button:hover { color: var(--tekst); }
+  .stopka { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+  .notka { color: var(--przygaszony); font-size: 12px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<header id="teraz"></header>
+<div id="luka"></div>
+<div id="instaluj" class="baner info ukryty">
+  <p><b>Zainstaluj Czasomierz jako aplikację</b> — dostanie własne okno i ikonę, którą przypniesz do paska zadań.</p>
+  <div class="przyciski"><button class="p glowny" id="instaluj-przycisk">Zainstaluj</button><button class="p" id="instaluj-zamknij">Nie teraz</button></div>
+</div>
+<nav>
+  <button data-zakladka="projekty">Projekty</button>
+  <button data-zakladka="raport">Raport</button>
+</nav>
+<main id="widok"></main>
+<div id="blad" class="ukryty"></div>
+
+<script>
+'use strict';
+
+/* ---------- stan ---------- */
+
+let S = { firmy: [], projekty: [], wpisy: [] };
+let przesuniecie = 0;            // roznica zegara serwera i okna (zwykle zero)
+const ui = {
+  zakladka: pamietane('zakladka', 'projekty'),
+  filtr: pamietane('filtr', ''),
+  nowy: false,                   // otwarty formularz nowego projektu
+  menu: null,                    // id projektu z rozwinietymi opcjami
+  reczny: null,                  // id projektu z formularzem "dodaj czas recznie"
+  zmienNazwe: null,              // 'p:id' albo 'f:id'
+  pokazZakonczone: false,
+  okres: pamietane('okres', 'tydzien'),
+  od: '', do: '',
+  rozwiniete: new Set(),         // projekty rozwiniete w raporcie
+  edycja: null                   // id edytowanej sesji
+};
+
+function pamietane(klucz, domyslnie) {
+  try { return localStorage.getItem('czasomierz-' + klucz) || domyslnie; } catch (e) { return domyslnie; }
+}
+function zapamietaj(klucz, wartosc) {
+  try { localStorage.setItem('czasomierz-' + klucz, wartosc); } catch (e) { /* trudno */ }
+}
+
+async function api(adres, dane) {
+  const opcje = dane === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dane) };
+  try {
+    const r = await fetch(adres, opcje);
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.blad || 'Coś poszło nie tak.');
+    S = j;
+    przesuniecie = new Date(j.teraz) - Date.now();
+    ukryjBlad();
+    return true;
+  } catch (e) {
+    pokazBlad(e.message === 'Failed to fetch' ? 'Brak połączenia z Czasomierzem — uruchom Czasomierz.vbs.' : e.message);
+    return false;
+  }
+}
+
+async function akcja(adres, dane) {
+  if (await api(adres, dane)) rysuj();
+}
+
+/* ---------- czas ---------- */
+
+const teraz = () => Date.now() + przesuniecie;
+const dwa = n => String(n).padStart(2, '0');
+const msWpisu = w => (w.koniec ? new Date(w.koniec) : teraz()) - new Date(w.start);
+const hmm = ms => { const m = Math.floor(ms / 60000); return Math.floor(m / 60) + ':' + dwa(m % 60); };
+const hmmss = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 3600) + ':' + dwa(Math.floor(s / 60) % 60) + ':' + dwa(s % 60); };
+const godzina = d => dwa(d.getHours()) + ':' + dwa(d.getMinutes());
+const dzienIso = d => d.getFullYear() + '-' + dwa(d.getMonth() + 1) + '-' + dwa(d.getDate());
+const dziesietnie = ms => (ms / 3600000).toFixed(2).replace('.', ',');
+const DNI = ['nd', 'pn', 'wt', 'śr', 'cz', 'pt', 'sb'];
+const MIESIACE = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
+const dataLadnie = d => DNI[d.getDay()] + ' ' + d.getDate() + ' ' + MIESIACE[d.getMonth()];
+
+function poczatekDnia(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
+
+const aktywny = () => S.wpisy.find(w => !w.koniec);
+const projekt = id => S.projekty.find(p => p.id === id);
+const firma = id => S.firmy.find(f => f.id === id) || { nazwa: '?', kolor: '#888' };
+
+function sumaProjektu(projektId, odKiedy) {
+  let ms = 0;
+  for (const w of S.wpisy) {
+    if (w.projektId !== projektId) continue;
+    if (odKiedy && new Date(w.start) < odKiedy) continue;
+    ms += msWpisu(w);
+  }
+  return ms;
+}
+
+const ostatniaPraca = projektId => S.wpisy.reduce((m, w) => w.projektId === projektId && w.start > m ? w.start : m, '');
+
+/* ---------- rysowanie ---------- */
+
+const esc = t => String(t).replace(/[&<>"']/g, z => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[z]));
+
+function rysuj() {
+  rysujTeraz();
+  rysujLuke();
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('wybrana', b.dataset.zakladka === ui.zakladka));
+  document.getElementById('widok').innerHTML = ui.zakladka === 'raport' ? htmlRaportu() : htmlProjektow();
+  const fokus = document.querySelector('[data-fokus]');
+  if (fokus) { fokus.focus(); if (fokus.select) fokus.select(); }
+  tykaj();
+}
+
+function rysujTeraz() {
+  const el = document.getElementById('teraz');
+  const w = aktywny();
+  if (w) {
+    const p = projekt(w.projektId) || { nazwa: '?' }, f = firma(p.firmaId);
+    el.className = 'liczy';
+    el.innerHTML = `
+      <div class="t-firma" style="color:${f.kolor}"><span class="kropka"></span>${esc(f.nazwa)}</div>
+      <div class="t-projekt" title="${esc(p.nazwa)}">${esc(p.nazwa)}</div>
+      <div class="t-rzad">
+        <div class="t-zegar" data-zegar="sesja"></div>
+        <button class="t-przycisk stop" data-akcja="stop" title="Zatrzymaj liczenie">■ Przerwa</button>
+      </div>
+      <div class="t-info">od ${godzina(new Date(w.start))} · dziś na tym projekcie <span data-zegar="projekt-dzis"></span> · dziś razem <span data-zegar="dzis"></span></div>`;
+  } else {
+    const ostatni = [...S.wpisy].sort((a, b) => b.start.localeCompare(a.start)).find(w => projekt(w.projektId) && !projekt(w.projektId).zakonczony);
+    const p = ostatni && projekt(ostatni.projektId);
+    el.className = 'bezczynny';
+    el.innerHTML = `
+      <div class="t-firma" style="color:var(--przygaszony)">Przerwa</div>
+      <div class="t-projekt" style="color:var(--przygaszony)">Teraz nic nie jest liczone</div>
+      <div class="t-rzad">
+        <div class="t-zegar">0:00:00</div>
+        ${p ? `<button class="t-przycisk wznow" data-akcja="start" data-id="${p.id}" title="Wróć do: ${esc(p.nazwa)}">▶ ${esc(p.nazwa)}</button>` : ''}
+      </div>
+      <div class="t-info">dziś razem <span data-zegar="dzis"></span> · kliknij projekt, żeby zacząć liczyć</div>`;
+  }
+}
+
+function rysujLuke() {
+  const el = document.getElementById('luka');
+  const w = aktywny();
+  if (!w || !w.luka) { el.innerHTML = ''; return; }
+  const od = new Date(w.luka.od), doKiedy = new Date(w.luka.do);
+  const p = projekt(w.projektId) || { nazwa: '?' };
+  const dzienInny = dzienIso(od) !== dzienIso(doKiedy) ? ' (' + dataLadnie(od) + ')' : '';
+  el.innerHTML = `<div class="baner">
+    <p><b>Komputer był uśpiony albo wyłączony</b> od ${godzina(od)}${dzienInny} do ${godzina(doKiedy)} (${hmm(doKiedy - od)}),
+    a licznik projektu <b>${esc(p.nazwa)}</b> był włączony. Co z tym czasem?</p>
+    <div class="przyciski">
+      <button class="p glowny" data-akcja="luka" data-decyzja="odlicz">Odlicz przerwę i licz dalej</button>
+      <button class="p" data-akcja="luka" data-decyzja="zakoncz">Zakończ o ${godzina(od)}</button>
+      <button class="p" data-akcja="luka" data-decyzja="pracowalam">Pracowałam cały czas</button>
+    </div></div>`;
+}
+
+function htmlProjektow() {
+  const dzis = poczatekDnia(teraz());
+  const w = aktywny();
+  const firmyZProjektami = S.firmy.filter(f => S.projekty.some(p => p.firmaId === f.id));
+  if (ui.filtr && !firmyZProjektami.some(f => f.id === ui.filtr)) ui.filtr = '';
+
+  let h = '';
+  if (firmyZProjektami.length > 1) {
+    h += '<div class="chipy"><button class="chip ' + (ui.filtr ? '' : 'wybrany') + '" data-akcja="filtr" data-id="">Wszystkie</button>';
+    for (const f of firmyZProjektami) {
+      h += `<button class="chip ${ui.filtr === f.id ? 'wybrany' : ''}" data-akcja="filtr" data-id="${f.id}"><span class="kropka" style="color:${f.kolor}"></span>${esc(f.nazwa)}</button>`;
+    }
+    h += '</div>';
+  }
+
+  h += ui.nowy ? htmlNowegoProjektu() : '<button class="nowy" data-akcja="nowy">+ Nowy projekt</button>';
+
+  const widoczneFirmy = firmyZProjektami.filter(f => !ui.filtr || f.id === ui.filtr);
+  let jakiekolwiek = false;
+  for (const f of widoczneFirmy) {
+    const projekty = S.projekty.filter(p => p.firmaId === f.id && !p.zakonczony)
+      .sort((a, b) => (ostatniaPraca(b.id) || b.utworzony).localeCompare(ostatniaPraca(a.id) || a.utworzony));
+    if (!projekty.length) continue;
+    jakiekolwiek = true;
+    const sumaDzis = projekty.reduce((s, p) => s + sumaProjektu(p.id, dzis), 0);
+    h += `<div class="firma-naglowek" style="color:${f.kolor}">`;
+    if (ui.zmienNazwe === 'f:' + f.id) {
+      h += `<input data-fokus data-zmiana="f:${f.id}" value="${esc(f.nazwa)}" style="flex:1">`;
+    } else {
+      h += `<span>${esc(f.nazwa)}</span><button data-akcja="zmien-nazwe" data-id="f:${f.id}" title="Zmień nazwę firmy">✎</button>`;
+    }
+    h += `<span class="suma">dziś ${hmm(sumaDzis)}</span></div>`;
+    for (const p of projekty) h += htmlProjektu(p, f, w, dzis);
+  }
+
+  if (!jakiekolwiek && !ui.nowy) {
+    h += S.projekty.length
+      ? '<div class="pusto">Wszystkie projekty są zakończone.</div>'
+      : '<div class="pusto">Nie ma jeszcze żadnych projektów.<br>Kliknij <b>+ Nowy projekt</b>, wpisz firmę i nazwę — licznik ruszy od razu.</div>';
+  }
+
+  const zakonczone = S.projekty.filter(p => p.zakonczony && (!ui.filtr || p.firmaId === ui.filtr));
+  if (zakonczone.length) {
+    h += `<button class="zakonczone-tytul" data-akcja="pokaz-zakonczone">${ui.pokazZakonczone ? '▾' : '▸'} Zakończone projekty (${zakonczone.length})</button>`;
+    if (ui.pokazZakonczone) {
+      for (const p of zakonczone) {
+        const f = firma(p.firmaId);
+        h += `<div class="proj zakonczony"><span class="pasek" style="background:${f.kolor}"></span>
+          <div class="tresc"><div class="nazwa">${esc(p.nazwa)}</div><div class="czasy">${esc(f.nazwa)} · razem ${hmm(sumaProjektu(p.id))}</div></div>
+          <button class="p maly" data-akcja="przywroc" data-id="${p.id}">Przywróć</button>
+          <button class="p maly niebezp" data-akcja="usun-projekt" data-id="${p.id}">Usuń</button></div>`;
+      }
+    }
+  }
+  return h;
+}
+
+function htmlProjektu(p, f, w, dzis) {
+  const czyAktywny = w && w.projektId === p.id;
+  let h = `<div class="proj ${czyAktywny ? 'aktywny' : ''}" data-akcja="${czyAktywny ? 'stop' : 'start'}" data-id="${p.id}" title="${czyAktywny ? 'Kliknij, żeby zrobić przerwę' : 'Kliknij, żeby liczyć czas tego projektu'}">
+    <span class="pasek" style="background:${f.kolor}"></span>
+    <div class="tresc">`;
+  if (ui.zmienNazwe === 'p:' + p.id) {
+    h += `<input data-fokus data-zmiana="p:${p.id}" value="${esc(p.nazwa)}" style="width:100%">`;
+  } else {
+    h += `<div class="nazwa">${esc(p.nazwa)}</div>`;
+  }
+  h += `<div class="czasy">dziś <span data-zegar="p-dzis" data-id="${p.id}">${hmm(sumaProjektu(p.id, dzis))}</span> · razem <span data-zegar="p-razem" data-id="${p.id}">${hmm(sumaProjektu(p.id))}</span></div>
+    </div>
+    <button class="graj">${czyAktywny ? '■' : '▶'}</button>
+    <button class="menu" data-akcja="menu" data-id="${p.id}" title="Więcej">⋯</button>
+  </div>`;
+  if (ui.menu === p.id) {
+    h += `<div class="opcje">
+      <button class="p maly" data-akcja="zmien-nazwe" data-id="p:${p.id}">Zmień nazwę</button>
+      <button class="p maly" data-akcja="reczny" data-id="${p.id}">Dopisz czas ręcznie</button>
+      <button class="p maly" data-akcja="zakoncz" data-id="${p.id}">Projekt skończony</button>
+    </div>`;
+  }
+  if (ui.reczny === p.id) h += htmlRecznego(p);
+  return h;
+}
+
+function htmlNowegoProjektu() {
+  const domyslna = ui.filtr || (S.firmy.length ? ostatniaFirma() : '');
+  const opcje = S.firmy.map(f => `<option value="${f.id}" ${f.id === domyslna ? 'selected' : ''}>${esc(f.nazwa)}</option>`).join('');
+  const bezFirm = !S.firmy.length;
+  return `<form class="formularz" data-formularz="nowy">
+    <label>Firma
+      ${bezFirm ? '' : `<select name="firmaId">${opcje}<option value="">+ nowa firma…</option></select>`}
+    </label>
+    <input name="nowaFirma" placeholder="Nazwa nowej firmy" class="${bezFirm ? '' : 'ukryty'}" ${bezFirm ? 'data-fokus' : ''}>
+    <label>Projekt
+      <input name="nazwa" placeholder="np. Katalog jesień 2026" ${bezFirm ? '' : 'data-fokus'} autocomplete="off">
+    </label>
+    <div class="przyciski">
+      <button class="p glowny" name="zacznij" value="1">▶ Utwórz i zacznij liczyć</button>
+      <button class="p" name="zacznij" value="">Tylko utwórz</button>
+      <button class="p" type="button" data-akcja="anuluj">Anuluj</button>
+    </div>
+  </form>`;
+}
+
+function ostatniaFirma() {
+  const ostatni = [...S.wpisy].sort((a, b) => b.start.localeCompare(a.start))[0];
+  const p = ostatni && projekt(ostatni.projektId);
+  return p ? p.firmaId : S.firmy[S.firmy.length - 1].id;
+}
+
+function htmlRecznego(p) {
+  const dzis = dzienIso(new Date(teraz()));
+  return `<form class="formularz" data-formularz="reczny" data-id="${p.id}">
+    <div class="rzad3">
+      <label>Dzień<input type="date" name="dzien" value="${dzis}" max="${dzis}"></label>
+      <label>Od<input type="time" name="od" required data-fokus></label>
+      <label>Do<input type="time" name="do" required></label>
+    </div>
+    <div class="przyciski">
+      <button class="p glowny">Dopisz do „${esc(p.nazwa)}”</button>
+      <button class="p" type="button" data-akcja="anuluj">Anuluj</button>
+    </div>
+  </form>`;
+}
+
+/* ---------- raport ---------- */
+
+const OKRESY = [['dzis', 'Dziś'], ['tydzien', 'Ten tydzień'], ['miesiac', 'Ten miesiąc'], ['poprzedni', 'Poprzedni miesiąc'], ['rok', 'Ten rok'], ['wszystko', 'Wszystko'], ['wlasny', 'Wybrane dni…']];
+
+function zakresOkresu() {
+  const d = poczatekDnia(teraz());
+  const r = d.getFullYear(), m = d.getMonth();
+  switch (ui.okres) {
+    case 'dzis': return [d, new Date(r, m, d.getDate() + 1)];
+    case 'tydzien': { const pn = new Date(r, m, d.getDate() - (d.getDay() + 6) % 7); return [pn, new Date(pn.getFullYear(), pn.getMonth(), pn.getDate() + 7)]; }
+    case 'miesiac': return [new Date(r, m, 1), new Date(r, m + 1, 1)];
+    case 'poprzedni': return [new Date(r, m - 1, 1), new Date(r, m, 1)];
+    case 'rok': return [new Date(r, 0, 1), new Date(r + 1, 0, 1)];
+    case 'wlasny': {
+      const od = ui.od ? new Date(ui.od + 'T00:00') : new Date(r, m, 1);
+      const doD = ui.do ? new Date(ui.do + 'T00:00') : d;
+      return [od, new Date(doD.getFullYear(), doD.getMonth(), doD.getDate() + 1)];
+    }
+    default: return [new Date(0), new Date(8.64e15)];
+  }
+}
+
+// sesja nalezy do dnia, w ktorym sie zaczela
+function wpisyOkresu() {
+  const [od, doKiedy] = zakresOkresu();
+  return S.wpisy.filter(w => { const s = new Date(w.start); return s >= od && s < doKiedy && projekt(w.projektId); })
+    .sort((a, b) => a.start.localeCompare(b.start));
+}
+
+function htmlRaportu() {
+  let h = '<div class="okresy">' + OKRESY.map(([k, t]) => `<button class="chip ${ui.okres === k ? 'wybrany' : ''}" data-akcja="okres" data-id="${k}">${t}</button>`).join('') + '</div>';
+  if (ui.okres === 'wlasny') {
+    const [od, doKiedy] = zakresOkresu();
+    h += `<div class="zakres">od <input type="date" data-zakres="od" value="${dzienIso(od)}"> do <input type="date" data-zakres="do" value="${dzienIso(new Date(doKiedy - 1))}"></div>`;
+  }
+
+  const wpisy = wpisyOkresu();
+  const razem = wpisy.reduce((s, w) => s + msWpisu(w), 0);
+  h += `<div class="razem"><b>${hmm(razem)}</b><span>${dziesietnie(razem)} h łącznie</span></div>`;
+  if (!wpisy.length) return h + '<div class="pusto">W tym okresie nie ma zapisanego czasu.</div>' + htmlStopki(false);
+
+  const drzewo = new Map(); // firma -> projekt -> wpisy
+  for (const w of wpisy) {
+    const p = projekt(w.projektId);
+    if (!drzewo.has(p.firmaId)) drzewo.set(p.firmaId, new Map());
+    const pr = drzewo.get(p.firmaId);
+    if (!pr.has(p.id)) pr.set(p.id, []);
+    pr.get(p.id).push(w);
+  }
+  const suma = lista => lista.reduce((s, w) => s + msWpisu(w), 0);
+  const firmy = [...drzewo].map(([fid, pr]) => [fid, pr, [...pr.values()].reduce((s, l) => s + suma(l), 0)]).sort((a, b) => b[2] - a[2]);
+
+  for (const [fid, pr, msFirmy] of firmy) {
+    const f = firma(fid);
+    h += `<div class="r-firma"><div class="r-firma-tytul" style="color:${f.kolor}"><span>${esc(f.nazwa)}</span><span>${hmm(msFirmy)}</span></div>`;
+    for (const [pid, lista] of [...pr].sort((a, b) => suma(b[1]) - suma(a[1]))) {
+      const ms = suma(lista), p = projekt(pid);
+      const otwarty = ui.rozwiniete.has(pid);
+      h += `<div class="r-proj" data-akcja="rozwin" data-id="${pid}">
+        <div class="r-proj-wiersz"><span>${otwarty ? '▾' : '▸'} ${esc(p.nazwa)}${p.zakonczony ? ' <small style="color:var(--przygaszony)">(skończony)</small>' : ''}</span><span>${hmm(ms)}</span></div>
+        <div class="r-belka"><i style="width:${(100 * ms / msFirmy).toFixed(1)}%;background:${f.kolor}"></i></div></div>`;
+      if (otwarty) h += '<div class="sesje">' + [...lista].reverse().map(htmlSesji).join('') + '</div>';
+    }
+    h += '</div>';
+  }
+  return h + htmlStopki(true);
+}
+
+function htmlSesji(w) {
+  const s = new Date(w.start), k = w.koniec ? new Date(w.koniec) : null;
+  if (ui.edycja === w.id) {
+    return `<form class="formularz" data-formularz="sesja" data-id="${w.id}">
+      <div class="rzad3">
+        <label>Dzień<input type="date" name="dzien" value="${dzienIso(s)}"></label>
+        <label>Od<input type="time" name="od" value="${godzina(s)}" required></label>
+        <label>Do${k ? `<input type="time" name="do" value="${godzina(k)}" required>` : '<input value="trwa" disabled>'}</label>
+      </div>
+      <div class="przyciski"><button class="p glowny">Zapisz</button><button class="p" type="button" data-akcja="anuluj">Anuluj</button>
+      <button class="p niebezp" type="button" data-akcja="usun-sesje" data-id="${w.id}">Usuń tę sesję</button></div>
+    </form>`;
+  }
+  return `<div class="sesja"><span class="kiedy">${dataLadnie(s)}, ${godzina(s)}–${k ? godzina(k) : 'trwa'}</span>
+    <span class="ile">${hmm(msWpisu(w))}</span><button data-akcja="edytuj-sesje" data-id="${w.id}" title="Popraw">✎</button></div>`;
+}
+
+function htmlStopki(saDane) {
+  return `<div class="stopka">
+    ${saDane ? '<button class="p" data-akcja="csv">⤓ Pobierz do Excela</button>' : ''}
+    <button class="p" data-akcja="otworz-raporty">Otwórz folder raportów</button>
+  </div>
+  <div class="notka">Pełny raport zapisuje się sam po każdej zmianie w folderze <b>czasomierz\\raporty</b>:
+  wszystkie sesje oraz podsumowanie miesięcy z podziałem na firmy i projekty.</div>`;
+}
+
+function pobierzCsv() {
+  const pole = t => /[;"\n]/.test(t) ? '"' + String(t).replace(/"/g, '""') + '"' : t;
+  const wiersze = [['Data', 'Firma', 'Projekt', 'Od', 'Do', 'Czas', 'Godziny']];
+  for (const w of wpisyOkresu()) {
+    const p = projekt(w.projektId), s = new Date(w.start);
+    wiersze.push([dzienIso(s), firma(p.firmaId).nazwa, p.nazwa, godzina(s), w.koniec ? godzina(new Date(w.koniec)) : '(trwa)', hmm(msWpisu(w)), dziesietnie(msWpisu(w))]);
+  }
+  const [od, doKiedy] = zakresOkresu();
+  const nazwa = ui.okres === 'wszystko' ? 'czas-pracy-wszystko.csv' : `czas-pracy_${dzienIso(od)}_${dzienIso(new Date(doKiedy - 1))}.csv`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + wiersze.map(r => r.map(pole).join(';')).join('\r\n')], { type: 'text/csv' }));
+  a.download = nazwa;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ---------- zegar co sekunde ---------- */
+
+function tykaj() {
+  const w = aktywny();
+  const dzis = poczatekDnia(teraz());
+  const dzisRazem = S.wpisy.filter(x => new Date(x.start) >= dzis).reduce((s, x) => s + msWpisu(x), 0);
+  for (const el of document.querySelectorAll('[data-zegar]')) {
+    switch (el.dataset.zegar) {
+      case 'sesja': el.textContent = w ? hmmss(msWpisu(w)) : ''; break;
+      case 'projekt-dzis': el.textContent = w ? hmm(sumaProjektu(w.projektId, dzis)) : ''; break;
+      case 'dzis': el.textContent = hmm(dzisRazem); break;
+      case 'p-dzis': if (w && el.dataset.id === w.projektId) el.textContent = hmm(sumaProjektu(w.projektId, dzis)); break;
+      case 'p-razem': if (w && el.dataset.id === w.projektId) el.textContent = hmm(sumaProjektu(w.projektId)); break;
+    }
+  }
+  // tytul okna widac po najechaniu na ikone na pasku zadan
+  const p = w && projekt(w.projektId);
+  document.title = p ? hmm(msWpisu(w)) + ' · ' + p.nazwa + ' — Czasomierz' : 'Przerwa — Czasomierz';
+  if (navigator.setAppBadge) (w ? navigator.setAppBadge() : navigator.clearAppBadge()).catch(() => {});
+}
+
+setInterval(tykaj, 1000);
+
+/* ---------- klikniecia i formularze ---------- */
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-akcja]');
+  if (!el || e.target.closest('input, select')) return;
+  const id = el.dataset.id;
+  switch (el.dataset.akcja) {
+    case 'start': return akcja('/api/start', { projektId: id });
+    case 'stop': return akcja('/api/stop', {});
+    case 'luka': return akcja('/api/luka', { decyzja: el.dataset.decyzja });
+    case 'nowy': ui.nowy = true; ui.reczny = null; break;
+    case 'anuluj': ui.nowy = false; ui.reczny = null; ui.edycja = null; break;
+    case 'filtr': ui.filtr = id; zapamietaj('filtr', id); break;
+    case 'menu': ui.menu = ui.menu === id ? null : id; ui.reczny = null; break;
+    case 'zmien-nazwe': ui.zmienNazwe = id; ui.menu = null; break;
+    case 'reczny': ui.reczny = id; ui.menu = null; ui.nowy = false; break;
+    case 'zakoncz': ui.menu = null; return akcja('/api/projekt/zmien', { id, zakonczony: true });
+    case 'przywroc': return akcja('/api/projekt/zmien', { id, zakonczony: false });
+    case 'usun-projekt': {
+      const p = projekt(id);
+      if (!confirm(`Usunąć projekt „${p.nazwa}” razem z całym zapisanym czasem (${hmm(sumaProjektu(id))})? Tego nie da się cofnąć.`)) return;
+      return akcja('/api/projekt/usun', { id });
+    }
+    case 'pokaz-zakonczone': ui.pokazZakonczone = !ui.pokazZakonczone; break;
+    case 'okres': ui.okres = id; zapamietaj('okres', id); break;
+    case 'rozwin': ui.rozwiniete.has(id) ? ui.rozwiniete.delete(id) : ui.rozwiniete.add(id); ui.edycja = null; break;
+    case 'edytuj-sesje': ui.edycja = id; break;
+    case 'usun-sesje': ui.edycja = null; return akcja('/api/wpis/usun', { id });
+    case 'csv': return pobierzCsv();
+    case 'otworz-raporty': return api('/api/otworz-raporty', {});
+    default: return;
+  }
+  e.stopPropagation();
+  rysuj();
+});
+
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
+  ui.zakladka = b.dataset.zakladka;
+  zapamietaj('zakladka', ui.zakladka);
+  rysuj();
+}));
+
+document.addEventListener('change', e => {
+  if (e.target.name === 'firmaId') {
+    const nowa = e.target.form.elements.nowaFirma;
+    nowa.classList.toggle('ukryty', e.target.value !== '');
+    if (!e.target.value) nowa.focus();
+  }
+  if (e.target.dataset.zakres) {
+    ui[e.target.dataset.zakres] = e.target.value;
+    rysuj();
+  }
+});
+
+// zmiana nazwy: Enter zapisuje, Esc albo wyjscie z pola anuluje
+document.addEventListener('keydown', e => {
+  const el = e.target;
+  if (el.dataset && el.dataset.zmiana) {
+    if (e.key === 'Enter') {
+      const [rodzaj, id] = el.dataset.zmiana.split(':');
+      ui.zmienNazwe = null;
+      akcja(rodzaj === 'p' ? '/api/projekt/zmien' : '/api/firma/zmien', { id, nazwa: el.value });
+    } else if (e.key === 'Escape') { ui.zmienNazwe = null; rysuj(); }
+  } else if (e.key === 'Escape' && (ui.nowy || ui.reczny || ui.edycja)) {
+    ui.nowy = false; ui.reczny = null; ui.edycja = null; rysuj();
+  }
+});
+document.addEventListener('focusout', e => {
+  if (e.target.dataset && e.target.dataset.zmiana && ui.zmienNazwe) setTimeout(() => { if (ui.zmienNazwe) { ui.zmienNazwe = null; rysuj(); } }, 150);
+});
+
+document.addEventListener('submit', async e => {
+  e.preventDefault();
+  const f = e.target, d = Object.fromEntries(new FormData(f));
+  const przycisk = e.submitter;
+  const naDzien = (dzien, czas) => new Date(dzien + 'T' + czas).toISOString();
+  let ok = false;
+  if (f.dataset.formularz === 'nowy') {
+    ok = await api('/api/projekt', { firmaId: d.firmaId || '', nowaFirma: d.nowaFirma, nazwa: d.nazwa, zacznij: !przycisk || przycisk.value === '1' });
+    if (ok) ui.nowy = false;
+  } else if (f.dataset.formularz === 'reczny') {
+    let koniec = naDzien(d.dzien, d.do);
+    if (d.do <= d.od) koniec = new Date(new Date(koniec).getTime() + 864e5).toISOString(); // praca po polnocy
+    ok = await api('/api/wpis', { projektId: f.dataset.id, start: naDzien(d.dzien, d.od), koniec });
+    if (ok) ui.reczny = null;
+  } else if (f.dataset.formularz === 'sesja') {
+    let koniec = d.do ? naDzien(d.dzien, d.do) : null;
+    if (koniec && d.do <= d.od) koniec = new Date(new Date(koniec).getTime() + 864e5).toISOString();
+    ok = await api('/api/wpis/zmien', { id: f.dataset.id, start: naDzien(d.dzien, d.od), koniec });
+    if (ok) ui.edycja = null;
+  }
+  if (ok) rysuj();
+});
+
+/* ---------- bledy ---------- */
+
+let bladTimer;
+function pokazBlad(t) {
+  const el = document.getElementById('blad');
+  el.textContent = t;
+  el.classList.remove('ukryty');
+  clearTimeout(bladTimer);
+  bladTimer = setTimeout(ukryjBlad, 6000);
+}
+function ukryjBlad() { document.getElementById('blad').classList.add('ukryty'); }
+
+/* ---------- odswiezanie i instalacja ---------- */
+
+// po powrocie do okna (albo co minute) pobieramy stan - chyba ze akurat cos wpisujesz
+async function odswiez() {
+  const piszesz = document.activeElement && document.activeElement.matches('input, select');
+  if (piszesz) return;
+  if (await api('/api/stan')) rysuj();
+}
+window.addEventListener('focus', odswiez);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) odswiez(); });
+setInterval(odswiez, 60 * 1000);
+
+let propozycjaInstalacji = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  propozycjaInstalacji = e;
+  if (pamietane('bez-instalacji', '') !== '1') document.getElementById('instaluj').classList.remove('ukryty');
+});
+document.getElementById('instaluj-przycisk').addEventListener('click', async () => {
+  document.getElementById('instaluj').classList.add('ukryty');
+  if (propozycjaInstalacji) { propozycjaInstalacji.prompt(); propozycjaInstalacji = null; }
+});
+document.getElementById('instaluj-zamknij').addEventListener('click', () => {
+  document.getElementById('instaluj').classList.add('ukryty');
+  zapamietaj('bez-instalacji', '1');
+});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+api('/api/stan').then(rysuj);
+</script>
+</body>
+</html>

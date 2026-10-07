@@ -80,7 +80,7 @@ const msWpisu = w => Math.max(0, msCalosci(w) - (w.odjeto || 0) * 60000);
 
 function ustawOdjete(w, minuty) {
   if (!Number.isInteger(minuty) || minuty < 0) throw new Error('Niepoprawna liczba minut.');
-  if (minuty * 60000 > msCalosci(w)) throw new Error('Ta sesja trwa dopiero ' + Math.floor(msCalosci(w) / 60000) + ' min — nie da się odjąć więcej.');
+  if (minuty * 60000 > msCalosci(w)) throw new Error('Ta sesja trwa dopiero ' + Math.floor(msCalosci(w) / 60000) + ' min — tyle nie da się odjąć.');
   if (minuty) w.odjeto = minuty; else delete w.odjeto;
 }
 

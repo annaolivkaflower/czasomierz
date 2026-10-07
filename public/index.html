@@ -39,6 +39,8 @@
   .t-rzad .t-odejmij { margin-left: auto; }
   .t-rzad .t-odejmij + .t-przycisk { margin-left: 0; }
   .t-info .t-odejmij { padding: 1px 7px; border-radius: 6px; font-size: 12px; margin-left: 2px; }
+  .t-odejmij-form { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--stop-jasny); font-size: 13px; }
+  .t-odejmij-form input { width: 64px; padding: 4px 6px; border: 1px solid var(--linia); border-radius: 7px; background: var(--karta); text-align: right; }
   .link { color: var(--akcent); text-decoration: underline; padding: 0; font-size: inherit; }
   .odjete { color: var(--stop); }
   .bezczynny .t-zegar { color: var(--przygaszony); }
@@ -156,7 +158,8 @@ const ui = {
   okres: pamietane('okres', 'tydzien'),
   od: '', do: '',
   rozwiniete: new Set(),         // projekty rozwiniete w raporcie
-  edycja: null                   // id edytowanej sesji
+  edycja: null,                  // id edytowanej sesji
+  odejmij: null                  // id sesji z otwartym polem "odejmij minuty"
 };
 
 function pamietane(klucz, domyslnie) {
@@ -192,7 +195,7 @@ const teraz = () => Date.now() + przesuniecie;
 const dwa = n => String(n).padStart(2, '0');
 // "odjeto" to minuty odjete recznie przyciskiem -5 min (np. telefon w trakcie pracy)
 const msWpisu = w => Math.max(0, (w.koniec ? new Date(w.koniec) : teraz()) - new Date(w.start) - (w.odjeto || 0) * 60000);
-const ODEJMIJ_MIN = 5;
+const ODEJMIJ_DOMYSLNIE = 5;     // podpowiadana liczba minut w polu "odejmij"
 const hmm = ms => { const m = Math.floor(ms / 60000); return Math.floor(m / 60) + ':' + dwa(m % 60); };
 const hmmss = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 3600) + ':' + dwa(Math.floor(s / 60) % 60) + ':' + dwa(s % 60); };
 const godzina = d => dwa(d.getHours()) + ':' + dwa(d.getMinutes());
@@ -248,11 +251,12 @@ function rysujTeraz() {
         ${przyciskOdejmij(w)}
         <button class="t-przycisk stop" data-akcja="stop" title="Zatrzymaj liczenie">■ Przerwa</button>
       </div>
-      <div class="t-info">od ${godzina(new Date(w.start))}${htmlOdjetych(w)} · dziś na tym projekcie <span data-zegar="projekt-dzis"></span> · dziś razem <span data-zegar="dzis"></span></div>`;
+      <div class="t-info">od ${godzina(new Date(w.start))}${htmlOdjetych(w)} · dziś na tym projekcie <span data-zegar="projekt-dzis"></span> · dziś razem <span data-zegar="dzis"></span></div>
+      ${htmlFormOdejmij(w)}`;
   } else {
     const ostatni = [...S.wpisy].sort((a, b) => b.start.localeCompare(a.start)).find(w => projekt(w.projektId) && !projekt(w.projektId).zakonczony);
     const p = ostatni && projekt(ostatni.projektId);
-    // na przerwie -5 min dotyczy sesji, ktora skonczyla sie jako ostatnia (jesli dzis)
+    // na przerwie "odejmij" dotyczy sesji, ktora skonczyla sie jako ostatnia (jesli dzis)
     const zakonczona = [...S.wpisy].filter(w => w.koniec && projekt(w.projektId)).sort((a, b) => b.koniec.localeCompare(a.koniec))[0];
     const dzisiejsza = zakonczona && new Date(zakonczona.koniec) >= poczatekDnia(teraz()) ? zakonczona : null;
     el.className = 'bezczynny';
@@ -264,13 +268,23 @@ function rysujTeraz() {
         ${p ? `<button class="t-przycisk wznow" data-akcja="start" data-id="${p.id}" title="Wróć do: ${esc(p.nazwa)}">▶ ${esc(p.nazwa)}</button>` : ''}
       </div>
       <div class="t-info">dziś razem <span data-zegar="dzis"></span> · kliknij projekt, żeby zacząć liczyć</div>
-      ${dzisiejsza ? `<div class="t-info">ostatnio: ${esc(projekt(dzisiejsza.projektId).nazwa)}, ${godzina(new Date(dzisiejsza.start))}–${godzina(new Date(dzisiejsza.koniec))} (${hmm(msWpisu(dzisiejsza))})${htmlOdjetych(dzisiejsza)} ${przyciskOdejmij(dzisiejsza)}</div>` : ''}`;
+      ${dzisiejsza ? `<div class="t-info">ostatnio: ${esc(projekt(dzisiejsza.projektId).nazwa)}, ${godzina(new Date(dzisiejsza.start))}–${godzina(new Date(dzisiejsza.koniec))} (${hmm(msWpisu(dzisiejsza))})${htmlOdjetych(dzisiejsza)} ${przyciskOdejmij(dzisiejsza)}</div>${htmlFormOdejmij(dzisiejsza)}` : ''}`;
   }
 }
 
 function przyciskOdejmij(w) {
-  return `<button class="t-odejmij" data-akcja="odejmij" data-id="${w.id}" data-minuty="${ODEJMIJ_MIN}"
-    title="Odejmij ${ODEJMIJ_MIN} minut od tej sesji — np. gdy odebrałaś telefon i nie zatrzymałaś licznika. Można klikać kilka razy.">−${ODEJMIJ_MIN} min</button>`;
+  return `<button class="t-odejmij" data-akcja="pokaz-odejmij" data-id="${w.id}"
+    title="Odejmij minuty od tej sesji — np. gdy odebrałaś telefon i nie zatrzymałaś licznika">− Odejmij…</button>`;
+}
+
+function htmlFormOdejmij(w) {
+  if (ui.odejmij !== w.id) return '';
+  return `<form class="t-odejmij-form" data-formularz="odejmij" data-id="${w.id}">
+    Odejmij od tej sesji
+    <input type="number" name="minuty" min="1" step="1" value="${ODEJMIJ_DOMYSLNIE}" required data-fokus> min
+    <button class="p maly glowny">Odejmij</button>
+    <button class="p maly" type="button" data-akcja="anuluj">Anuluj</button>
+  </form>`;
 }
 
 function htmlOdjetych(w) {
@@ -562,10 +576,11 @@ document.addEventListener('click', e => {
   switch (el.dataset.akcja) {
     case 'start': return akcja('/api/start', { projektId: id });
     case 'stop': return akcja('/api/stop', {});
+    case 'pokaz-odejmij': ui.odejmij = ui.odejmij === id ? null : id; break;
     case 'odejmij': return akcja('/api/wpis/odejmij', { id, minuty: Number(el.dataset.minuty) });
     case 'luka': return akcja('/api/luka', { decyzja: el.dataset.decyzja });
     case 'nowy': ui.nowy = true; ui.reczny = null; break;
-    case 'anuluj': ui.nowy = false; ui.reczny = null; ui.edycja = null; break;
+    case 'anuluj': ui.nowy = false; ui.reczny = null; ui.edycja = null; ui.odejmij = null; break;
     case 'filtr': ui.filtr = id; zapamietaj('filtr', id); break;
     case 'menu': ui.menu = ui.menu === id ? null : id; ui.reczny = null; break;
     case 'zmien-nazwe': ui.zmienNazwe = id; ui.menu = null; break;
@@ -617,8 +632,8 @@ document.addEventListener('keydown', e => {
       ui.zmienNazwe = null;
       akcja(rodzaj === 'p' ? '/api/projekt/zmien' : '/api/firma/zmien', { id, nazwa: el.value });
     } else if (e.key === 'Escape') { ui.zmienNazwe = null; rysuj(); }
-  } else if (e.key === 'Escape' && (ui.nowy || ui.reczny || ui.edycja)) {
-    ui.nowy = false; ui.reczny = null; ui.edycja = null; rysuj();
+  } else if (e.key === 'Escape' && (ui.nowy || ui.reczny || ui.edycja || ui.odejmij)) {
+    ui.nowy = false; ui.reczny = null; ui.edycja = null; ui.odejmij = null; rysuj();
   }
 });
 document.addEventListener('focusout', e => {
@@ -644,6 +659,9 @@ document.addEventListener('submit', async e => {
     if (koniec && d.do <= d.od) koniec = new Date(new Date(koniec).getTime() + 864e5).toISOString();
     ok = await api('/api/wpis/zmien', { id: f.dataset.id, start: naDzien(d.dzien, d.od), koniec, odjeto: Number(d.odjeto || 0) });
     if (ok) ui.edycja = null;
+  } else if (f.dataset.formularz === 'odejmij') {
+    ok = await api('/api/wpis/odejmij', { id: f.dataset.id, minuty: Number(d.minuty) });
+    if (ok) ui.odejmij = null;
   }
   if (ok) rysuj();
 });

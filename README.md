@@ -25,6 +25,12 @@ albo `Czasomierz.vbs`. Autostart wyłącza **`Odinstaluj-autostart.bat`** (dane 
   zatrzymuje się sam, więc przeskok do innego zadania to jedno kliknięcie.
 - **■ Przerwa** — zatrzymuje liczenie. W czasie przerwy na górze jest przycisk
   **▶ nazwa projektu**, który jednym kliknięciem wraca do ostatniego zadania.
+- **−5 min** (obok przycisku Przerwa) — odejmuje 5 minut od bieżącej sesji, np. gdy
+  odebrałaś telefon i nie zatrzymałaś licznika. Można kliknąć kilka razy (−10, −15…),
+  a **cofnij** oddaje odjęty czas. Na przerwie ten sam przycisk dotyczy ostatniej
+  dzisiejszej sesji. Godziny od–do zostają prawdziwe, w raporcie przy sesji widać
+  „−5 min”, a w pliku CSV jest kolumna *Odjęte (min)*. Dowolną liczbę minut można też
+  wpisać, poprawiając sesję w raporcie (✎).
 - **+ Nowy projekt** — wybierasz firmę (albo „+ nowa firma…”), wpisujesz nazwę
   i **Utwórz i zacznij liczyć**. Pozostałe projekty czekają na liście, nic się nie gubi.
 - Chipy z nazwami firm u góry listy pokazują projekty tylko jednej firmy.

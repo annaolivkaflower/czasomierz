@@ -74,11 +74,22 @@ function noweId() {
 const teraz = () => new Date().toISOString();
 const aktywny = () => baza.wpisy.find(w => !w.koniec);
 
+// "odjeto" to minuty odjete recznie (np. telefon w trakcie) - od i do zostaja prawdziwe
+const msCalosci = w => (w.koniec ? new Date(w.koniec) : new Date()) - new Date(w.start);
+const msWpisu = w => Math.max(0, msCalosci(w) - (w.odjeto || 0) * 60000);
+
+function ustawOdjete(w, minuty) {
+  if (!Number.isInteger(minuty) || minuty < 0) throw new Error('Niepoprawna liczba minut.');
+  if (minuty * 60000 > msCalosci(w)) throw new Error('Ta sesja trwa dopiero ' + Math.floor(msCalosci(w) / 60000) + ' min — nie da się odjąć więcej.');
+  if (minuty) w.odjeto = minuty; else delete w.odjeto;
+}
+
 function zamknij(wpis, kiedy) {
   wpis.koniec = kiedy;
   delete wpis.sygnal;
   delete wpis.luka;
-  if (new Date(wpis.koniec) - new Date(wpis.start) < MIN_SESJA_MS) {
+  if (wpis.odjeto) wpis.odjeto = Math.min(wpis.odjeto, Math.floor(msCalosci(wpis) / 60000));
+  if (msWpisu(wpis) < MIN_SESJA_MS) {
     baza.wpisy = baza.wpisy.filter(w => w !== wpis);
   }
 }
@@ -144,16 +155,16 @@ function opisWpisu(w) {
   const f = baza.firmy.find(f => f.id === p.firmaId) || { nazwa: '?' };
   const start = new Date(w.start);
   const koniec = w.koniec ? new Date(w.koniec) : new Date();
-  return { firma: f.nazwa, projekt: p.nazwa, start, koniec, ms: koniec - start, trwa: !w.koniec };
+  return { firma: f.nazwa, projekt: p.nazwa, start, koniec, ms: msWpisu(w), odjeto: w.odjeto || 0, trwa: !w.koniec };
 }
 
 function zapiszRaporty() {
   const opisy = baza.wpisy.map(opisWpisu).sort((a, b) => a.start - b.start);
 
-  const sesje = [['Data', 'Dzień', 'Firma', 'Projekt', 'Od', 'Do', 'Czas', 'Godziny']];
+  const sesje = [['Data', 'Dzień', 'Firma', 'Projekt', 'Od', 'Do', 'Czas', 'Godziny', 'Odjęte (min)']];
   for (const o of opisy) {
     sesje.push([dzien(o.start), DNI[o.start.getDay()], o.firma, o.projekt, godzina(o.start),
-      o.trwa ? '(trwa)' : godzina(o.koniec), hmm(o.ms), dziesietnie(o.ms)]);
+      o.trwa ? '(trwa)' : godzina(o.koniec), hmm(o.ms), dziesietnie(o.ms), o.odjeto || '']);
   }
 
   const sumy = new Map();
@@ -347,9 +358,20 @@ const AKCJE = {
     const start = dataIso(d.start, 'godzina rozpoczęcia');
     const koniec = w.koniec ? dataIso(d.koniec, 'godzina zakończenia') : null;
     if (koniec ? koniec <= start : start > teraz()) throw new Error('Koniec musi być później niż początek.');
+    // najpierw sprawdzamy wszystko na probe, zeby blad nie zostawil sesji zmienionej w polowie
+    const proba = { start, koniec };
+    ustawOdjete(proba, d.odjeto !== undefined ? Number(d.odjeto) : w.odjeto || 0);
+    const projektId = d.projektId ? znajdz(baza.projekty, d.projektId, 'projekt').id : w.projektId;
     w.start = start;
     if (koniec) w.koniec = koniec;
-    if (d.projektId) w.projektId = znajdz(baza.projekty, d.projektId, 'projekt').id;
+    w.projektId = projektId;
+    if (proba.odjeto) w.odjeto = proba.odjeto; else delete w.odjeto;
+  },
+
+  // przycisk "-5 min": odejmuje (a przy cofaniu oddaje) minuty z danej sesji
+  'POST /api/wpis/odejmij': d => {
+    const w = znajdz(baza.wpisy, d.id, 'wpis');
+    ustawOdjete(w, (w.odjeto || 0) + Number(d.minuty));
   },
 
   'POST /api/wpis/usun': d => {

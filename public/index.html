@@ -34,6 +34,13 @@
   .t-przycisk { margin-left: auto; padding: 10px 16px; border-radius: 10px; font-weight: 600; white-space: nowrap; }
   .t-przycisk.stop { background: var(--stop); color: #fff; }
   .t-przycisk.wznow { background: var(--akcent); color: #fff; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
+  .t-odejmij { padding: 10px 11px; border-radius: 10px; border: 1px solid var(--linia); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .t-odejmij:hover { border-color: var(--przygaszony); }
+  .t-rzad .t-odejmij { margin-left: auto; }
+  .t-rzad .t-odejmij + .t-przycisk { margin-left: 0; }
+  .t-info .t-odejmij { padding: 1px 7px; border-radius: 6px; font-size: 12px; margin-left: 2px; }
+  .link { color: var(--akcent); text-decoration: underline; padding: 0; font-size: inherit; }
+  .odjete { color: var(--stop); }
   .bezczynny .t-zegar { color: var(--przygaszony); }
   .kropka { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; }
   .liczy .kropka { animation: puls 1.6s infinite; }
@@ -183,7 +190,9 @@ async function akcja(adres, dane) {
 
 const teraz = () => Date.now() + przesuniecie;
 const dwa = n => String(n).padStart(2, '0');
-const msWpisu = w => (w.koniec ? new Date(w.koniec) : teraz()) - new Date(w.start);
+// "odjeto" to minuty odjete recznie przyciskiem -5 min (np. telefon w trakcie pracy)
+const msWpisu = w => Math.max(0, (w.koniec ? new Date(w.koniec) : teraz()) - new Date(w.start) - (w.odjeto || 0) * 60000);
+const ODEJMIJ_MIN = 5;
 const hmm = ms => { const m = Math.floor(ms / 60000); return Math.floor(m / 60) + ':' + dwa(m % 60); };
 const hmmss = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 3600) + ':' + dwa(Math.floor(s / 60) % 60) + ':' + dwa(s % 60); };
 const godzina = d => dwa(d.getHours()) + ':' + dwa(d.getMinutes());
@@ -236,12 +245,16 @@ function rysujTeraz() {
       <div class="t-projekt" title="${esc(p.nazwa)}">${esc(p.nazwa)}</div>
       <div class="t-rzad">
         <div class="t-zegar" data-zegar="sesja"></div>
+        ${przyciskOdejmij(w)}
         <button class="t-przycisk stop" data-akcja="stop" title="Zatrzymaj liczenie">■ Przerwa</button>
       </div>
-      <div class="t-info">od ${godzina(new Date(w.start))} · dziś na tym projekcie <span data-zegar="projekt-dzis"></span> · dziś razem <span data-zegar="dzis"></span></div>`;
+      <div class="t-info">od ${godzina(new Date(w.start))}${htmlOdjetych(w)} · dziś na tym projekcie <span data-zegar="projekt-dzis"></span> · dziś razem <span data-zegar="dzis"></span></div>`;
   } else {
     const ostatni = [...S.wpisy].sort((a, b) => b.start.localeCompare(a.start)).find(w => projekt(w.projektId) && !projekt(w.projektId).zakonczony);
     const p = ostatni && projekt(ostatni.projektId);
+    // na przerwie -5 min dotyczy sesji, ktora skonczyla sie jako ostatnia (jesli dzis)
+    const zakonczona = [...S.wpisy].filter(w => w.koniec && projekt(w.projektId)).sort((a, b) => b.koniec.localeCompare(a.koniec))[0];
+    const dzisiejsza = zakonczona && new Date(zakonczona.koniec) >= poczatekDnia(teraz()) ? zakonczona : null;
     el.className = 'bezczynny';
     el.innerHTML = `
       <div class="t-firma" style="color:var(--przygaszony)">Przerwa</div>
@@ -250,8 +263,19 @@ function rysujTeraz() {
         <div class="t-zegar">0:00:00</div>
         ${p ? `<button class="t-przycisk wznow" data-akcja="start" data-id="${p.id}" title="Wróć do: ${esc(p.nazwa)}">▶ ${esc(p.nazwa)}</button>` : ''}
       </div>
-      <div class="t-info">dziś razem <span data-zegar="dzis"></span> · kliknij projekt, żeby zacząć liczyć</div>`;
+      <div class="t-info">dziś razem <span data-zegar="dzis"></span> · kliknij projekt, żeby zacząć liczyć</div>
+      ${dzisiejsza ? `<div class="t-info">ostatnio: ${esc(projekt(dzisiejsza.projektId).nazwa)}, ${godzina(new Date(dzisiejsza.start))}–${godzina(new Date(dzisiejsza.koniec))} (${hmm(msWpisu(dzisiejsza))})${htmlOdjetych(dzisiejsza)} ${przyciskOdejmij(dzisiejsza)}</div>` : ''}`;
   }
+}
+
+function przyciskOdejmij(w) {
+  return `<button class="t-odejmij" data-akcja="odejmij" data-id="${w.id}" data-minuty="${ODEJMIJ_MIN}"
+    title="Odejmij ${ODEJMIJ_MIN} minut od tej sesji — np. gdy odebrałaś telefon i nie zatrzymałaś licznika. Można klikać kilka razy.">−${ODEJMIJ_MIN} min</button>`;
+}
+
+function htmlOdjetych(w) {
+  if (!w.odjeto) return '';
+  return ` · <span class="odjete">odjęto ${w.odjeto} min</span> <button class="link" data-akcja="odejmij" data-id="${w.id}" data-minuty="${-w.odjeto}" title="Przywróć odjęty czas">cofnij</button>`;
 }
 
 function rysujLuke() {
@@ -472,11 +496,12 @@ function htmlSesji(w) {
         <label>Od<input type="time" name="od" value="${godzina(s)}" required></label>
         <label>Do${k ? `<input type="time" name="do" value="${godzina(k)}" required>` : '<input value="trwa" disabled>'}</label>
       </div>
+      <label>Odjęte minuty (np. telefon w trakcie)<input type="number" name="odjeto" min="0" step="1" value="${w.odjeto || 0}" style="max-width:110px"></label>
       <div class="przyciski"><button class="p glowny">Zapisz</button><button class="p" type="button" data-akcja="anuluj">Anuluj</button>
       <button class="p niebezp" type="button" data-akcja="usun-sesje" data-id="${w.id}">Usuń tę sesję</button></div>
     </form>`;
   }
-  return `<div class="sesja"><span class="kiedy">${dataLadnie(s)}, ${godzina(s)}–${k ? godzina(k) : 'trwa'}</span>
+  return `<div class="sesja"><span class="kiedy">${dataLadnie(s)}, ${godzina(s)}–${k ? godzina(k) : 'trwa'}${w.odjeto ? ` <span class="odjete">−${w.odjeto} min</span>` : ''}</span>
     <span class="ile">${hmm(msWpisu(w))}</span><button data-akcja="edytuj-sesje" data-id="${w.id}" title="Popraw">✎</button></div>`;
 }
 
@@ -491,10 +516,10 @@ function htmlStopki(saDane) {
 
 function pobierzCsv() {
   const pole = t => /[;"\n]/.test(t) ? '"' + String(t).replace(/"/g, '""') + '"' : t;
-  const wiersze = [['Data', 'Firma', 'Projekt', 'Od', 'Do', 'Czas', 'Godziny']];
+  const wiersze = [['Data', 'Firma', 'Projekt', 'Od', 'Do', 'Czas', 'Godziny', 'Odjęte (min)']];
   for (const w of wpisyOkresu()) {
     const p = projekt(w.projektId), s = new Date(w.start);
-    wiersze.push([dzienIso(s), firma(p.firmaId).nazwa, p.nazwa, godzina(s), w.koniec ? godzina(new Date(w.koniec)) : '(trwa)', hmm(msWpisu(w)), dziesietnie(msWpisu(w))]);
+    wiersze.push([dzienIso(s), firma(p.firmaId).nazwa, p.nazwa, godzina(s), w.koniec ? godzina(new Date(w.koniec)) : '(trwa)', hmm(msWpisu(w)), dziesietnie(msWpisu(w)), w.odjeto || '']);
   }
   const [od, doKiedy] = zakresOkresu();
   const nazwa = ui.okres === 'wszystko' ? 'czas-pracy-wszystko.csv' : `czas-pracy_${dzienIso(od)}_${dzienIso(new Date(doKiedy - 1))}.csv`;
@@ -537,6 +562,7 @@ document.addEventListener('click', e => {
   switch (el.dataset.akcja) {
     case 'start': return akcja('/api/start', { projektId: id });
     case 'stop': return akcja('/api/stop', {});
+    case 'odejmij': return akcja('/api/wpis/odejmij', { id, minuty: Number(el.dataset.minuty) });
     case 'luka': return akcja('/api/luka', { decyzja: el.dataset.decyzja });
     case 'nowy': ui.nowy = true; ui.reczny = null; break;
     case 'anuluj': ui.nowy = false; ui.reczny = null; ui.edycja = null; break;
@@ -616,7 +642,7 @@ document.addEventListener('submit', async e => {
   } else if (f.dataset.formularz === 'sesja') {
     let koniec = d.do ? naDzien(d.dzien, d.do) : null;
     if (koniec && d.do <= d.od) koniec = new Date(new Date(koniec).getTime() + 864e5).toISOString();
-    ok = await api('/api/wpis/zmien', { id: f.dataset.id, start: naDzien(d.dzien, d.od), koniec });
+    ok = await api('/api/wpis/zmien', { id: f.dataset.id, start: naDzien(d.dzien, d.od), koniec, odjeto: Number(d.odjeto || 0) });
     if (ok) ui.edycja = null;
   }
   if (ok) rysuj();

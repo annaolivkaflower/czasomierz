@@ -384,8 +384,15 @@ function odpowiedz(res, kod, typ, tresc) {
 const json = (res, kod, obiekt) => odpowiedz(res, kod, 'application/json; charset=utf-8', JSON.stringify(obiekt));
 const stan = () => ({ ...baza, teraz: teraz() });
 
+// tylko sama aplikacja moze cos zmieniac - obca strona otwarta w przegladarce nie
+// (sprawdzamy adres, pod ktorym wolano serwer, i strone, z ktorej przyszlo polecenie)
+const SWOJE = ['localhost:' + PORT, '127.0.0.1:' + PORT];
+const zaufane = req => SWOJE.includes(req.headers.host) &&
+  (!req.headers.origin || SWOJE.some(a => req.headers.origin === 'http://' + a));
+
 const serwer = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://localhost');
+  if (!zaufane(req)) return odpowiedz(res, 403, 'text/plain; charset=utf-8', 'Brak dostepu');
 
   if (req.method === 'GET' && url.pathname === '/api/stan') return json(res, 200, stan());
 

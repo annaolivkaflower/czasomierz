@@ -6,16 +6,17 @@
 <title>Czasomierz</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/ikona-32.png">
-<meta name="theme-color" content="#2f7d6d">
+<meta name="theme-color" content="#7c5438">
 <style>
+  /* kolory ziemi: bezowe tlo, kawowy braz jako akcent, terakota do zatrzymywania */
   :root {
-    --tlo: #f4f5f3; --karta: #fff; --tekst: #1d2522; --przygaszony: #6b7470; --linia: #e2e5e2;
-    --akcent: #2f7d6d; --akcent-jasny: #e3f1ed; --stop: #c2410c; --stop-jasny: #fdeee6;
+    --tlo: #f3ede4; --karta: #fbf8f3; --tekst: #2e241d; --przygaszony: #85776a; --linia: #e3d9cc;
+    --akcent: #7c5438; --akcent-jasny: #efe3d4; --stop: #b4532f; --stop-jasny: #f7e4d9; --na-akcencie: #fff;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --tlo: #161a19; --karta: #1f2523; --tekst: #e8ecea; --przygaszony: #93a09b; --linia: #2f3734;
-      --akcent: #4fb39b; --akcent-jasny: #1d3a33; --stop: #f07a45; --stop-jasny: #3a2419;
+      --tlo: #1b1714; --karta: #26201b; --tekst: #eee5d9; --przygaszony: #a8988a; --linia: #3a3029;
+      --akcent: #d0a77e; --akcent-jasny: #3a2e24; --stop: #e07b54; --stop-jasny: #3d251b; --na-akcencie: #1b1714;
     }
   }
   * { box-sizing: border-box; }
@@ -32,8 +33,8 @@
   .t-zegar { font-size: 34px; font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: -.01em; line-height: 1; }
   .t-info { color: var(--przygaszony); font-size: 12px; margin-top: 6px; }
   .t-przycisk { margin-left: auto; padding: 10px 16px; border-radius: 10px; font-weight: 600; white-space: nowrap; }
-  .t-przycisk.stop { background: var(--stop); color: #fff; }
-  .t-przycisk.wznow { background: var(--akcent); color: #fff; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
+  .t-przycisk.stop { background: var(--stop); color: var(--na-akcencie); }
+  .t-przycisk.wznow { background: var(--akcent); color: var(--na-akcencie); max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
   .t-odejmij { padding: 10px 11px; border-radius: 10px; border: 1px solid var(--linia); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .t-odejmij:hover { border-color: var(--przygaszony); }
   .t-rzad .t-odejmij { margin-left: auto; }
@@ -59,11 +60,11 @@
   .baner.info { background: var(--akcent-jasny); }
   .baner p { margin: 0 0 8px; }
   .baner .przyciski { display: flex; flex-wrap: wrap; gap: 6px; }
-  #blad { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 9; padding: 10px 12px; border-radius: 10px; background: var(--stop); color: #fff; }
+  #blad { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 9; padding: 10px 12px; border-radius: 10px; background: var(--stop); color: var(--na-akcencie); }
 
   /* --- przyciski ogolne --- */
   .p { padding: 7px 12px; border-radius: 8px; background: var(--karta); border: 1px solid var(--linia); }
-  .p.glowny { background: var(--akcent); border-color: var(--akcent); color: #fff; font-weight: 600; }
+  .p.glowny { background: var(--akcent); border-color: var(--akcent); color: var(--na-akcencie); font-weight: 600; }
   .p.maly { padding: 4px 9px; font-size: 13px; }
   .p.niebezp { color: var(--stop); }
   .p:hover { filter: brightness(.97); }
@@ -86,6 +87,16 @@
   .firma-naglowek { display: flex; align-items: center; gap: 8px; margin: 16px 0 6px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
   .firma-naglowek .suma { margin-left: auto; color: var(--przygaszony); font-weight: 500; text-transform: none; letter-spacing: 0; }
   .firma-naglowek button { color: var(--przygaszony); padding: 0 4px; font-size: 13px; }
+  .kolor-firmy { width: 14px; height: 14px; border-radius: 50%; padding: 0 !important; flex: none; box-shadow: 0 0 0 2px var(--tlo), 0 0 0 3px var(--linia); }
+  .kolor-firmy:hover { box-shadow: 0 0 0 2px var(--tlo), 0 0 0 3px var(--przygaszony); }
+  .paleta { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+  .paleta-ramka { background: var(--karta); border: 1px solid var(--linia); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+  .paleta-ramka .opis { font-size: 12px; color: var(--przygaszony); margin-bottom: 7px; }
+  .probka { width: 26px; height: 26px; border-radius: 50%; position: relative; overflow: hidden; flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
+  .probka.wybrana { box-shadow: 0 0 0 2px var(--karta), 0 0 0 4px var(--tekst); }
+  .probka.inny { display: grid; place-items: center; cursor: pointer; font-size: 15px; color: #fff; background: conic-gradient(#b5532f, #c08a2b, #6b7a4f, #4f6d7a, #3f5a8a, #7d3c55, #b5532f); }
+  .probka.inny input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; border: 0; padding: 0; }
+  .nowa-firma-kolor { display: grid; gap: 6px; font-size: 12px; color: var(--przygaszony); }
   .proj { display: flex; align-items: center; gap: 10px; padding: 9px 8px 9px 0; background: var(--karta); border: 1px solid var(--linia); border-radius: 10px; margin-bottom: 6px; overflow: hidden; cursor: pointer; }
   .proj:hover { border-color: var(--przygaszony); }
   .proj .pasek { align-self: stretch; width: 4px; flex: none; }
@@ -95,7 +106,7 @@
   .proj .graj { width: 34px; height: 34px; border-radius: 50%; background: var(--akcent-jasny); color: var(--akcent); font-size: 13px; flex: none; }
   .proj .menu { width: 26px; height: 34px; color: var(--przygaszony); font-size: 18px; flex: none; }
   .proj.aktywny { border-color: var(--akcent); box-shadow: 0 0 0 1px var(--akcent) inset; }
-  .proj.aktywny .graj { background: var(--stop); color: #fff; }
+  .proj.aktywny .graj { background: var(--stop); color: var(--na-akcencie); }
   .opcje { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 10px 10px; }
   .zakonczone-tytul { margin-top: 22px; color: var(--przygaszony); font-weight: 600; padding: 4px 0; }
   .proj.zakonczony { opacity: .7; }
@@ -159,7 +170,8 @@ const ui = {
   od: '', do: '',
   rozwiniete: new Set(),         // projekty rozwiniete w raporcie
   edycja: null,                  // id edytowanej sesji
-  odejmij: null                  // id sesji z otwartym polem "odejmij minuty"
+  odejmij: null,                 // id sesji z otwartym polem "odejmij minuty"
+  kolor: null                    // id firmy z otwartym wyborem koloru
 };
 
 function pamietane(klucz, domyslnie) {
@@ -244,7 +256,7 @@ function rysujTeraz() {
     const p = projekt(w.projektId) || { nazwa: '?' }, f = firma(p.firmaId);
     el.className = 'liczy';
     el.innerHTML = `
-      <div class="t-firma" style="color:${f.kolor}"><span class="kropka"></span>${esc(f.nazwa)}</div>
+      <div class="t-firma"><span class="kropka" style="color:${f.kolor}"></span>${esc(f.nazwa)}</div>
       <div class="t-projekt" title="${esc(p.nazwa)}">${esc(p.nazwa)}</div>
       <div class="t-rzad">
         <div class="t-zegar" data-zegar="sesja"></div>
@@ -334,13 +346,16 @@ function htmlProjektow() {
     if (!projekty.length) continue;
     jakiekolwiek = true;
     const sumaDzis = projekty.reduce((s, p) => s + sumaProjektu(p.id, dzis), 0);
-    h += `<div class="firma-naglowek" style="color:${f.kolor}">`;
+    h += `<div class="firma-naglowek"><button class="kolor-firmy" style="background:${f.kolor}" data-akcja="kolor" data-id="${f.id}" title="Zmień kolor firmy"></button>`;
     if (ui.zmienNazwe === 'f:' + f.id) {
       h += `<input data-fokus data-zmiana="f:${f.id}" value="${esc(f.nazwa)}" style="flex:1">`;
     } else {
       h += `<span>${esc(f.nazwa)}</span><button data-akcja="zmien-nazwe" data-id="f:${f.id}" title="Zmień nazwę firmy">✎</button>`;
     }
     h += `<span class="suma">dziś ${hmm(sumaDzis)}</span></div>`;
+    if (ui.kolor === f.id) {
+      h += `<div class="paleta-ramka"><div class="opis">Kolor firmy ${esc(f.nazwa)} — kliknij gotowy albo wybierz dowolny w kółku z tęczą</div>${htmlPalety(f.kolor, f.id)}</div>`;
+    }
     for (const p of projekty) h += htmlProjektu(p, f, w, dzis);
   }
 
@@ -392,6 +407,18 @@ function htmlProjektu(p, f, w, dzis) {
   return h;
 }
 
+// gotowe kolory + kolko z tecza otwierajace systemowy wybor dowolnego koloru
+function htmlPalety(wybrany, id) {
+  const paleta = S.paleta || [];
+  wybrany = (wybrany || '').toLowerCase();
+  const wlasny = wybrany && !paleta.includes(wybrany);
+  return '<div class="paleta">' + paleta.map(k =>
+    `<button type="button" class="probka ${k === wybrany ? 'wybrana' : ''}" style="background:${k}" data-akcja="ustaw-kolor" data-id="${id}" data-kolor="${k}"></button>`).join('') +
+    `<label class="probka inny ${wlasny ? 'wybrana' : ''}" title="Dowolny kolor — np. kolor z logo firmy"${wlasny ? ` style="background:${wybrany}"` : ''}><span>${wlasny ? '' : '+'}</span><input type="color" data-kolor-wlasny="${id}" value="${wybrany || '#7c5438'}"></label></div>`;
+}
+
+const kolorDlaNowejFirmy = () => (S.paleta || [])[S.firmy.length % ((S.paleta || []).length || 1)] || '';
+
 function htmlNowegoProjektu() {
   const domyslna = ui.filtr || (S.firmy.length ? ostatniaFirma() : '');
   const opcje = S.firmy.map(f => `<option value="${f.id}" ${f.id === domyslna ? 'selected' : ''}>${esc(f.nazwa)}</option>`).join('');
@@ -401,6 +428,10 @@ function htmlNowegoProjektu() {
       ${bezFirm ? '' : `<select name="firmaId">${opcje}<option value="">+ nowa firma…</option></select>`}
     </label>
     <input name="nowaFirma" placeholder="Nazwa nowej firmy" class="${bezFirm ? '' : 'ukryty'}" ${bezFirm ? 'data-fokus' : ''}>
+    <div class="nowa-firma-kolor ${bezFirm ? '' : 'ukryty'}">Kolor nowej firmy
+      <input type="hidden" name="kolor" value="${kolorDlaNowejFirmy()}">
+      ${htmlPalety(kolorDlaNowejFirmy(), 'nowa')}
+    </div>
     <label>Projekt
       <input name="nazwa" placeholder="np. Katalog jesień 2026" ${bezFirm ? '' : 'data-fokus'} autocomplete="off">
     </label>
@@ -487,7 +518,7 @@ function htmlRaportu() {
 
   for (const [fid, pr, msFirmy] of firmy) {
     const f = firma(fid);
-    h += `<div class="r-firma"><div class="r-firma-tytul" style="color:${f.kolor}"><span>${esc(f.nazwa)}</span><span>${hmm(msFirmy)}</span></div>`;
+    h += `<div class="r-firma"><div class="r-firma-tytul"><span><span class="kropka" style="color:${f.kolor}"></span>${esc(f.nazwa)}</span><span>${hmm(msFirmy)}</span></div>`;
     for (const [pid, lista] of [...pr].sort((a, b) => suma(b[1]) - suma(a[1]))) {
       const ms = suma(lista), p = projekt(pid);
       const otwarty = ui.rozwiniete.has(pid);
@@ -576,6 +607,8 @@ document.addEventListener('click', e => {
   switch (el.dataset.akcja) {
     case 'start': return akcja('/api/start', { projektId: id });
     case 'stop': return akcja('/api/stop', {});
+    case 'kolor': ui.kolor = ui.kolor === id ? null : id; break;
+    case 'ustaw-kolor': e.preventDefault(); return ustawKolor(id, el.dataset.kolor);
     case 'pokaz-odejmij': ui.odejmij = ui.odejmij === id ? null : id; break;
     case 'odejmij': return akcja('/api/wpis/odejmij', { id, minuty: Number(el.dataset.minuty) });
     case 'luka': return akcja('/api/luka', { decyzja: el.dataset.decyzja });
@@ -615,8 +648,10 @@ document.addEventListener('change', e => {
   if (e.target.name === 'firmaId') {
     const nowa = e.target.form.elements.nowaFirma;
     nowa.classList.toggle('ukryty', e.target.value !== '');
+    e.target.form.querySelector('.nowa-firma-kolor').classList.toggle('ukryty', e.target.value !== '');
     if (!e.target.value) nowa.focus();
   }
+  if (e.target.dataset.kolorWlasny) ustawKolor(e.target.dataset.kolorWlasny, e.target.value);
   if (e.target.dataset.zakres) {
     ui[e.target.dataset.zakres] = e.target.value;
     rysuj();
@@ -632,8 +667,8 @@ document.addEventListener('keydown', e => {
       ui.zmienNazwe = null;
       akcja(rodzaj === 'p' ? '/api/projekt/zmien' : '/api/firma/zmien', { id, nazwa: el.value });
     } else if (e.key === 'Escape') { ui.zmienNazwe = null; rysuj(); }
-  } else if (e.key === 'Escape' && (ui.nowy || ui.reczny || ui.edycja || ui.odejmij)) {
-    ui.nowy = false; ui.reczny = null; ui.edycja = null; ui.odejmij = null; rysuj();
+  } else if (e.key === 'Escape' && (ui.nowy || ui.reczny || ui.edycja || ui.odejmij || ui.kolor)) {
+    ui.nowy = false; ui.reczny = null; ui.edycja = null; ui.odejmij = null; ui.kolor = null; rysuj();
   }
 });
 document.addEventListener('focusout', e => {
@@ -647,7 +682,7 @@ document.addEventListener('submit', async e => {
   const naDzien = (dzien, czas) => new Date(dzien + 'T' + czas).toISOString();
   let ok = false;
   if (f.dataset.formularz === 'nowy') {
-    ok = await api('/api/projekt', { firmaId: d.firmaId || '', nowaFirma: d.nowaFirma, nazwa: d.nazwa, zacznij: !przycisk || przycisk.value === '1' });
+    ok = await api('/api/projekt', { firmaId: d.firmaId || '', nowaFirma: d.nowaFirma, kolor: d.kolor, nazwa: d.nazwa, zacznij: !przycisk || przycisk.value === '1' });
     if (ok) ui.nowy = false;
   } else if (f.dataset.formularz === 'reczny') {
     let koniec = naDzien(d.dzien, d.do);
@@ -665,6 +700,19 @@ document.addEventListener('submit', async e => {
   }
   if (ok) rysuj();
 });
+
+// kolor firmy zapisuje sie od razu; w formularzu nowej firmy tylko zaznaczamy wybor
+function ustawKolor(id, kolor) {
+  kolor = kolor.toLowerCase();
+  if (id !== 'nowa') { ui.kolor = null; return akcja('/api/firma/zmien', { id, kolor }); }
+  const ramka = document.querySelector('.nowa-firma-kolor');
+  ramka.querySelector('[name="kolor"]').value = kolor;
+  ramka.querySelectorAll('[data-kolor]').forEach(b => b.classList.toggle('wybrana', b.dataset.kolor === kolor));
+  const inny = ramka.querySelector('.probka.inny'), wlasny = !(S.paleta || []).includes(kolor);
+  inny.classList.toggle('wybrana', wlasny);
+  inny.style.background = wlasny ? kolor : '';
+  inny.firstChild.textContent = wlasny ? '' : '+';
+}
 
 /* ---------- bledy ---------- */
 

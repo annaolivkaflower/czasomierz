@@ -2,7 +2,7 @@
 // wlaczeniu komputera), zamiast pustej strony bledu pokazujemy krotka podpowiedz.
 const STRONA_OFFLINE = `<!doctype html><html lang="pl"><meta charset="utf-8"><title>Czasomierz</title>
 <meta http-equiv="refresh" content="5">
-<body style="font:15px/1.5 'Segoe UI',sans-serif;padding:32px;color:#1d2522;background:#f4f5f3">
+<body style="font:15px/1.5 'Segoe UI',sans-serif;padding:32px;color:#2e241d;background:#f3ede4">
 <h2 style="margin-top:0">Czasomierz jeszcze nie wystartował</h2>
 <p>Uruchom <b>Czasomierz.vbs</b> z folderu aplikacji (albo skrót „Czasomierz” na pulpicie).
 Ta strona sama się odświeży, gdy tylko będzie gotowy.</p></body></html>`;

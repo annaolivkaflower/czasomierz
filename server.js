@@ -20,7 +20,11 @@ const TIK_MS = 30 * 1000;          // co tyle serwer daje znac, ze komputer prac
 const LUKA_MS = 3 * 60 * 1000;     // dluzsza cisza = komputer byl uspiony albo wylaczony
 const MIN_SESJA_MS = 10 * 1000;    // krotsze sesje (przypadkowe klikniecia) nie zostaja
 
-const KOLORY = ['#2f7d6d', '#c2410c', '#4f46e5', '#b45309', '#be185d', '#0369a1', '#4d7c0f', '#7c3aed', '#a16207', '#0f766e'];
+// kolory nadawane nowym firmom po kolei (w aplikacji mozna wybrac dowolny inny)
+const KOLORY = ['#b5532f', '#c08a2b', '#7a4e2d', '#7d3c55', '#4f6d7a', '#a0705a', '#6b7a4f', '#3f5a8a', '#d4a373', '#5c4033'];
+// dawne, zielono-kolorowe barwy - firmy, ktore je dostaly automatycznie, przechodza na nowe
+const STARE_KOLORY = ['#2f7d6d', '#c2410c', '#4f46e5', '#b45309', '#be185d', '#0369a1', '#4d7c0f', '#7c3aed', '#a16207', '#0f766e'];
+const kolorOk = k => typeof k === 'string' && /^#[0-9a-f]{6}$/i.test(k);
 
 for (const k of [KAT_DANE, KAT_KOPIE, KAT_RAPORTY]) fs.mkdirSync(k, { recursive: true });
 
@@ -49,6 +53,11 @@ function wczytaj() {
 }
 
 let baza = wczytaj();
+
+for (const f of baza.firmy) {
+  const i = STARE_KOLORY.indexOf(f.kolor);
+  if (!f.kolorWlasny && i >= 0) f.kolor = KOLORY[i];
+}
 let ostatniaKopia = 0;
 
 function zapisz(zmianaDanych) {
@@ -224,9 +233,9 @@ function odcinek(px, py, ax, ay, bx, by) {
   return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 
-// stoper: zielony zaokraglony kwadrat, biala tarcza, ciemne wskazowki
+// stoper: brazowy zaokraglony kwadrat, biala tarcza, ciemne wskazowki
 function ikona(rozmiar) {
-  const TLO = [47, 125, 109], BIEL = [255, 255, 255], WSK = [28, 58, 52];
+  const TLO = [124, 84, 56], BIEL = [251, 246, 238], WSK = [61, 41, 27];
   const kolor = (x, y) => {
     const r = 0.22, qx = Math.max(Math.abs(x - 0.5) - (0.5 - r), 0), qy = Math.max(Math.abs(y - 0.5) - (0.5 - r), 0);
     if (Math.hypot(qx, qy) > r) return null;
@@ -295,11 +304,12 @@ function dataIso(t, co) {
   return d.toISOString();
 }
 
-function firmaPoNazwie(nazwa) {
+function firmaPoNazwie(nazwa, kolor) {
   nazwa = tekst(nazwa, 'nazwę firmy');
   let f = baza.firmy.find(f => f.nazwa.toLowerCase() === nazwa.toLowerCase());
   if (!f) {
     f = { id: noweId(), nazwa, kolor: KOLORY[baza.firmy.length % KOLORY.length] };
+    if (kolorOk(kolor)) { f.kolor = kolor; f.kolorWlasny = true; }
     baza.firmy.push(f);
   }
   return f;
@@ -314,7 +324,7 @@ const AKCJE = {
   },
 
   'POST /api/projekt': d => {
-    const firma = d.firmaId ? znajdz(baza.firmy, d.firmaId, 'firma') : firmaPoNazwie(d.nowaFirma);
+    const firma = d.firmaId ? znajdz(baza.firmy, d.firmaId, 'firma') : firmaPoNazwie(d.nowaFirma, d.kolor);
     const nazwa = tekst(d.nazwa, 'nazwę projektu');
     let p = baza.projekty.find(p => p.firmaId === firma.id && p.nazwa.toLowerCase() === nazwa.toLowerCase());
     if (!p) {
@@ -343,7 +353,11 @@ const AKCJE = {
   'POST /api/firma/zmien': d => {
     const f = znajdz(baza.firmy, d.id, 'firma');
     if (d.nazwa !== undefined) f.nazwa = tekst(d.nazwa, 'nazwę firmy');
-    if (d.kolor !== undefined && /^#[0-9a-f]{6}$/i.test(d.kolor)) f.kolor = d.kolor;
+    if (d.kolor !== undefined) {
+      if (!kolorOk(d.kolor)) throw new Error('Niepoprawny kolor.');
+      f.kolor = d.kolor;
+      f.kolorWlasny = true;
+    }
   },
 
   'POST /api/wpis': d => {
@@ -404,7 +418,7 @@ function odpowiedz(res, kod, typ, tresc) {
 }
 
 const json = (res, kod, obiekt) => odpowiedz(res, kod, 'application/json; charset=utf-8', JSON.stringify(obiekt));
-const stan = () => ({ ...baza, teraz: teraz() });
+const stan = () => ({ ...baza, paleta: KOLORY, teraz: teraz() });
 
 // tylko sama aplikacja moze cos zmieniac - obca strona otwarta w przegladarce nie
 // (sprawdzamy adres, pod ktorym wolano serwer, i strone, z ktorej przyszlo polecenie)

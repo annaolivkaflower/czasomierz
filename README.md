@@ -38,6 +38,9 @@ albo `Czasomierz.vbs`. Autostart wyłącza **`Odinstaluj-autostart.bat`** (dane 
   włączyć licznik) i **Projekt skończony** — projekt znika z listy, ale jego czas zostaje
   w raporcie. Zakończone projekty są na dole listy i można je przywrócić.
 - Ołówek przy nazwie firmy zmienia jej nazwę.
+- **Kolor firmy** — kliknij kolorowe kółko przed nazwą firmy i wybierz gotowy kolor albo
+  dowolny inny w kółku z tęczą (np. kolor z logo firmy). Kolor można też wybrać od razu,
+  zakładając nową firmę. Wszystkie projekty firmy, chipy i raport mają ten kolor.
 
 Liczony jest prawdziwy czas z zegara komputera: zapisuje się godzina, o której
 zaczynasz, i godzina, o której przerywasz. Przypadkowe kliknięcia krótsze niż 10 sekund

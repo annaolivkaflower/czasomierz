@@ -49,9 +49,23 @@
   .liczy .kropka { animation: puls 1.6s infinite; }
   @keyframes puls { 50% { opacity: .25; } }
 
-  /* --- zakladki --- */
+  /* --- uklad: projekty po lewej, raport w panelu po prawej --- */
+  #uklad { display: flex; min-height: 100vh; }
+  #lewa { flex: 1 1 0; min-width: 0; }
+  #raport { flex: 1 1 0; min-width: 340px; position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 0 16px 40px; border-left: 1px solid var(--linia); background: var(--tlo); }
+  /* waskie okno, ktorego nie dalo sie poszerzyc - raport wysuwa sie na cala szerokosc */
+  @media (max-width: 719px) {
+    #raport { position: fixed; inset: 0; z-index: 20; min-width: 0; border-left: 0; }
+  }
+  .r-naglowek { position: sticky; top: 0; z-index: 2; display: flex; align-items: flex-start; gap: 10px; padding: 14px 0 10px; margin-bottom: 4px; background: var(--tlo); border-bottom: 1px solid var(--linia); }
+  .r-naglowek .r-tytul { flex: 1; min-width: 0; }
+  .r-naglowek .r-nazwa { font-size: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .zamknij { width: 32px; height: 32px; border-radius: 50%; color: var(--przygaszony); font-size: 16px; flex: none; }
+  .zamknij:hover { background: var(--akcent-jasny); color: var(--tekst); }
+  .r-wroc { margin: 10px 0 2px; font-size: 13px; }
   nav { display: flex; gap: 4px; padding: 10px 16px 0; }
-  nav button { flex: 1; padding: 8px; border-radius: 8px; color: var(--przygaszony); font-weight: 600; }
+  nav button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 8px; border-radius: 8px; color: var(--przygaszony); font-weight: 600; }
+  nav button:hover { color: var(--tekst); }
   nav button.wybrana { background: var(--karta); color: var(--tekst); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
   main { padding: 12px 16px 40px; }
 
@@ -82,6 +96,7 @@
   .formularz input, .formularz select { padding: 7px 9px; border: 1px solid var(--linia); border-radius: 7px; background: var(--tlo); font-size: 14px; }
   .formularz .przyciski { display: flex; gap: 6px; flex-wrap: wrap; }
   .rzad3 { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 6px; }
+  .rzad3 > label, .rzad3 input { min-width: 0; width: 100%; }
 
   /* --- lista projektow --- */
   .firma-naglowek { display: flex; align-items: center; gap: 8px; margin: 16px 0 6px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
@@ -104,6 +119,10 @@
   .proj .nazwa { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .proj .czasy { font-size: 12px; color: var(--przygaszony); font-variant-numeric: tabular-nums; }
   .proj .graj { width: 34px; height: 34px; border-radius: 50%; background: var(--akcent-jasny); color: var(--akcent); font-size: 13px; flex: none; }
+  .proj .raport-btn { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--przygaszony); flex: none; }
+  .proj .raport-btn:hover { background: var(--akcent-jasny); color: var(--akcent); }
+  .proj .raport-btn.wybrany { background: var(--akcent); color: var(--na-akcencie); }
+  .proj.zakonczony .raport-btn { margin-left: auto; }
   .proj .menu { width: 26px; height: 34px; color: var(--przygaszony); font-size: 18px; flex: none; }
   .proj.aktywny { border-color: var(--akcent); box-shadow: 0 0 0 1px var(--akcent) inset; }
   .proj.aktywny .graj { background: var(--stop); color: var(--na-akcencie); }
@@ -118,7 +137,7 @@
   .zakres input { padding: 5px 8px; border: 1px solid var(--linia); border-radius: 7px; background: var(--karta); }
   .razem { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 12px; }
   .razem b { font-size: 28px; font-weight: 300; font-variant-numeric: tabular-nums; }
-  .razem span { color: var(--przygaszony); }
+  .razem > span { color: var(--przygaszony); }
   .r-firma { background: var(--karta); border: 1px solid var(--linia); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
   .r-firma-tytul { display: flex; align-items: baseline; font-weight: 700; margin-bottom: 6px; }
   .r-firma-tytul span:last-child { margin-left: auto; font-variant-numeric: tabular-nums; }
@@ -138,6 +157,8 @@
 </style>
 </head>
 <body>
+<div id="uklad">
+<div id="lewa">
 <header id="teraz"></header>
 <div id="luka"></div>
 <div id="instaluj" class="baner info ukryty">
@@ -145,10 +166,15 @@
   <div class="przyciski"><button class="p glowny" id="instaluj-przycisk">Zainstaluj</button><button class="p" id="instaluj-zamknij">Nie teraz</button></div>
 </div>
 <nav>
-  <button data-zakladka="projekty">Projekty</button>
-  <button data-zakladka="raport">Raport</button>
+  <button data-akcja="raport" data-id="wszystko" id="raport-wszystko" title="Raport wszystkich firm i projektów">
+    <svg class="ikona-raportu" fill="currentColor" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.5" y="8" width="3.2" height="6.5" rx="1"/><rect x="6.4" y="3" width="3.2" height="11.5" rx="1"/><rect x="11.3" y="5.5" width="3.2" height="9" rx="1"/></svg>
+    Raport — wszystkie firmy
+  </button>
 </nav>
 <main id="widok"></main>
+</div>
+<aside id="raport" class="ukryty"></aside>
+</div>
 <div id="blad" class="ukryty"></div>
 
 <script>
@@ -159,7 +185,7 @@
 let S = { firmy: [], projekty: [], wpisy: [] };
 let przesuniecie = 0;            // roznica zegara serwera i okna (zwykle zero)
 const ui = {
-  zakladka: pamietane('zakladka', 'projekty'),
+  raport: pamietane('raport', '') || null, // null = panel zamkniety, 'wszystko' albo id projektu
   filtr: pamietane('filtr', ''),
   nowy: false,                   // otwarty formularz nowego projektu
   menu: null,                    // id projektu z rozwinietymi opcjami
@@ -237,13 +263,20 @@ const ostatniaPraca = projektId => S.wpisy.reduce((m, w) => w.projektId === proj
 
 /* ---------- rysowanie ---------- */
 
+const IKONA_RAPORTU = '<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="1.5" y="8" width="3.2" height="6.5" rx="1"/><rect x="6.4" y="3" width="3.2" height="11.5" rx="1"/><rect x="11.3" y="5.5" width="3.2" height="9" rx="1"/></svg>';
+const przyciskRaportu = p => `<button class="raport-btn ${ui.raport === p.id ? 'wybrany' : ''}" data-akcja="raport" data-id="${p.id}" title="Raport projektu ${esc(p.nazwa)}">${IKONA_RAPORTU}</button>`;
+
 const esc = t => String(t).replace(/[&<>"']/g, z => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[z]));
 
 function rysuj() {
   rysujTeraz();
   rysujLuke();
-  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('wybrana', b.dataset.zakladka === ui.zakladka));
-  document.getElementById('widok').innerHTML = ui.zakladka === 'raport' ? htmlRaportu() : htmlProjektow();
+  if (ui.raport && ui.raport !== 'wszystko' && !projekt(ui.raport)) ui.raport = null; // projekt usuniety
+  document.getElementById('raport-wszystko').classList.toggle('wybrana', ui.raport === 'wszystko');
+  document.getElementById('widok').innerHTML = htmlProjektow();
+  const panel = document.getElementById('raport');
+  panel.classList.toggle('ukryty', !ui.raport);
+  panel.innerHTML = ui.raport ? htmlRaportu() : '';
   const fokus = document.querySelector('[data-fokus]');
   if (fokus) { fokus.focus(); if (fokus.select) fokus.select(); }
   tykaj();
@@ -373,6 +406,7 @@ function htmlProjektow() {
         const f = firma(p.firmaId);
         h += `<div class="proj zakonczony"><span class="pasek" style="background:${f.kolor}"></span>
           <div class="tresc"><div class="nazwa">${esc(p.nazwa)}</div><div class="czasy">${esc(f.nazwa)} · razem ${hmm(sumaProjektu(p.id))}</div></div>
+          ${przyciskRaportu(p)}
           <button class="p maly" data-akcja="przywroc" data-id="${p.id}">Przywróć</button>
           <button class="p maly niebezp" data-akcja="usun-projekt" data-id="${p.id}">Usuń</button></div>`;
       }
@@ -393,6 +427,7 @@ function htmlProjektu(p, f, w, dzis) {
   }
   h += `<div class="czasy">dziś <span data-zegar="p-dzis" data-id="${p.id}">${hmm(sumaProjektu(p.id, dzis))}</span> · razem <span data-zegar="p-razem" data-id="${p.id}">${hmm(sumaProjektu(p.id))}</span></div>
     </div>
+    ${przyciskRaportu(p)}
     <button class="graj">${czyAktywny ? '■' : '▶'}</button>
     <button class="menu" data-akcja="menu" data-id="${p.id}" title="Więcej">⋯</button>
   </div>`;
@@ -486,15 +521,41 @@ function zakresOkresu() {
   }
 }
 
-// sesja nalezy do dnia, w ktorym sie zaczela
+// sesja nalezy do dnia, w ktorym sie zaczela; raport projektu pokazuje tylko jego sesje
 function wpisyOkresu() {
   const [od, doKiedy] = zakresOkresu();
-  return S.wpisy.filter(w => { const s = new Date(w.start); return s >= od && s < doKiedy && projekt(w.projektId); })
+  const tylko = ui.raport !== 'wszystko' ? ui.raport : null;
+  return S.wpisy.filter(w => { const s = new Date(w.start); return s >= od && s < doKiedy && projekt(w.projektId) && (!tylko || w.projektId === tylko); })
     .sort((a, b) => a.start.localeCompare(b.start));
 }
 
+// czas z sekundami, ktory tyka razem z zegarem na gorze (pid / fid / wid zawezaja sume)
+const zegarOkresu = (ms, atrybuty) => `<span data-zegar="okres" ${atrybuty || ''}>${hmmss(ms)}</span>`;
+
+function sumaOkresu(d) {
+  let ms = 0;
+  for (const w of wpisyOkresu()) {
+    if (d.wid && w.id !== d.wid) continue;
+    if (d.pid && w.projektId !== d.pid) continue;
+    if (d.fid && projekt(w.projektId).firmaId !== d.fid) continue;
+    ms += msWpisu(w);
+  }
+  return ms;
+}
+
 function htmlRaportu() {
-  let h = '<div class="okresy">' + OKRESY.map(([k, t]) => `<button class="chip ${ui.okres === k ? 'wybrany' : ''}" data-akcja="okres" data-id="${k}">${t}</button>`).join('') + '</div>';
+  const pr = ui.raport !== 'wszystko' && projekt(ui.raport);
+  let h = '<div class="r-naglowek">';
+  if (pr) {
+    const f = firma(pr.firmaId);
+    h += `<div class="r-tytul"><div class="t-firma"><span class="kropka" style="color:${f.kolor}"></span>${esc(f.nazwa)}</div>
+      <div class="r-nazwa" title="${esc(pr.nazwa)}">${esc(pr.nazwa)}</div></div>`;
+  } else {
+    h += '<div class="r-tytul"><div class="t-firma" style="color:var(--przygaszony)">Raport</div><div class="r-nazwa">Wszystkie firmy</div></div>';
+  }
+  h += '<button class="zamknij" data-akcja="zamknij-raport" title="Zamknij raport (Esc)">✕</button></div>';
+  if (pr) h += '<div class="r-wroc"><button class="link" data-akcja="raport" data-id="wszystko">← raport wszystkich firm</button></div>';
+  h += '<div class="okresy" style="margin-top:12px">' + OKRESY.map(([k, t]) => `<button class="chip ${ui.okres === k ? 'wybrany' : ''}" data-akcja="okres" data-id="${k}">${t}</button>`).join('') + '</div>';
   if (ui.okres === 'wlasny') {
     const [od, doKiedy] = zakresOkresu();
     h += `<div class="zakres">od <input type="date" data-zakres="od" value="${dzienIso(od)}"> do <input type="date" data-zakres="do" value="${dzienIso(new Date(doKiedy - 1))}"></div>`;
@@ -502,8 +563,13 @@ function htmlRaportu() {
 
   const wpisy = wpisyOkresu();
   const razem = wpisy.reduce((s, w) => s + msWpisu(w), 0);
-  h += `<div class="razem"><b>${hmm(razem)}</b><span>${dziesietnie(razem)} h łącznie</span></div>`;
-  if (!wpisy.length) return h + '<div class="pusto">W tym okresie nie ma zapisanego czasu.</div>' + htmlStopki(false);
+  h += `<div class="razem"><b>${zegarOkresu(razem)}</b><span>${dziesietnie(razem)} h łącznie</span></div>`;
+  if (!wpisy.length) return h + `<div class="pusto">W tym okresie nie ma zapisanego czasu${pr ? ' dla tego projektu' : ''}.</div>` + htmlStopki(false);
+
+  if (pr) {
+    return h + '<div class="r-firma"><div class="r-firma-tytul"><span>Sesje</span><span>' + wpisy.length + '</span></div><div class="sesje" style="margin:0">'
+      + [...wpisy].reverse().map(htmlSesji).join('') + '</div></div>' + htmlStopki(true);
+  }
 
   const drzewo = new Map(); // firma -> projekt -> wpisy
   for (const w of wpisy) {
@@ -518,12 +584,12 @@ function htmlRaportu() {
 
   for (const [fid, pr, msFirmy] of firmy) {
     const f = firma(fid);
-    h += `<div class="r-firma"><div class="r-firma-tytul"><span><span class="kropka" style="color:${f.kolor}"></span>${esc(f.nazwa)}</span><span>${hmm(msFirmy)}</span></div>`;
+    h += `<div class="r-firma"><div class="r-firma-tytul"><span><span class="kropka" style="color:${f.kolor}"></span>${esc(f.nazwa)}</span><span>${zegarOkresu(msFirmy, `data-fid="${fid}"`)}</span></div>`;
     for (const [pid, lista] of [...pr].sort((a, b) => suma(b[1]) - suma(a[1]))) {
       const ms = suma(lista), p = projekt(pid);
       const otwarty = ui.rozwiniete.has(pid);
       h += `<div class="r-proj" data-akcja="rozwin" data-id="${pid}">
-        <div class="r-proj-wiersz"><span>${otwarty ? '▾' : '▸'} ${esc(p.nazwa)}${p.zakonczony ? ' <small style="color:var(--przygaszony)">(skończony)</small>' : ''}</span><span>${hmm(ms)}</span></div>
+        <div class="r-proj-wiersz"><span>${otwarty ? '▾' : '▸'} ${esc(p.nazwa)}${p.zakonczony ? ' <small style="color:var(--przygaszony)">(skończony)</small>' : ''}</span><span>${zegarOkresu(ms, `data-pid="${pid}"`)}</span></div>
         <div class="r-belka"><i style="width:${(100 * ms / msFirmy).toFixed(1)}%;background:${f.kolor}"></i></div></div>`;
       if (otwarty) h += '<div class="sesje">' + [...lista].reverse().map(htmlSesji).join('') + '</div>';
     }
@@ -547,7 +613,7 @@ function htmlSesji(w) {
     </form>`;
   }
   return `<div class="sesja"><span class="kiedy">${dataLadnie(s)}, ${godzina(s)}–${k ? godzina(k) : 'trwa'}${w.odjeto ? ` <span class="odjete">−${w.odjeto} min</span>` : ''}</span>
-    <span class="ile">${hmm(msWpisu(w))}</span><button data-akcja="edytuj-sesje" data-id="${w.id}" title="Popraw">✎</button></div>`;
+    <span class="ile">${zegarOkresu(msWpisu(w), `data-wid="${w.id}"`)}</span><button data-akcja="edytuj-sesje" data-id="${w.id}" title="Popraw">✎</button></div>`;
 }
 
 function htmlStopki(saDane) {
@@ -567,7 +633,9 @@ function pobierzCsv() {
     wiersze.push([dzienIso(s), firma(p.firmaId).nazwa, p.nazwa, godzina(s), w.koniec ? godzina(new Date(w.koniec)) : '(trwa)', hmm(msWpisu(w)), dziesietnie(msWpisu(w)), w.odjeto || '']);
   }
   const [od, doKiedy] = zakresOkresu();
-  const nazwa = ui.okres === 'wszystko' ? 'czas-pracy-wszystko.csv' : `czas-pracy_${dzienIso(od)}_${dzienIso(new Date(doKiedy - 1))}.csv`;
+  const pr = ui.raport !== 'wszystko' && projekt(ui.raport);
+  const czyj = pr ? '_' + pr.nazwa.replace(/[\\/:*?"<>|]+/g, '-') : '';
+  const nazwa = ui.okres === 'wszystko' ? `czas-pracy${czyj}-wszystko.csv` : `czas-pracy${czyj}_${dzienIso(od)}_${dzienIso(new Date(doKiedy - 1))}.csv`;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + wiersze.map(r => r.map(pole).join(';')).join('\r\n')], { type: 'text/csv' }));
   a.download = nazwa;
@@ -588,6 +656,7 @@ function tykaj() {
       case 'dzis': el.textContent = hmm(dzisRazem); break;
       case 'p-dzis': if (w && el.dataset.id === w.projektId) el.textContent = hmm(sumaProjektu(w.projektId, dzis)); break;
       case 'p-razem': if (w && el.dataset.id === w.projektId) el.textContent = hmm(sumaProjektu(w.projektId)); break;
+      case 'okres': if (w) el.textContent = hmmss(sumaOkresu(el.dataset)); break;
     }
   }
   // tytul okna widac po najechaniu na ikone na pasku zadan
@@ -607,6 +676,8 @@ document.addEventListener('click', e => {
   switch (el.dataset.akcja) {
     case 'start': return akcja('/api/start', { projektId: id });
     case 'stop': return akcja('/api/stop', {});
+    case 'raport': ui.raport === id ? zamknijRaport() : otworzRaport(id); break;
+    case 'zamknij-raport': zamknijRaport(); break;
     case 'kolor': ui.kolor = ui.kolor === id ? null : id; break;
     case 'ustaw-kolor': e.preventDefault(); return ustawKolor(id, el.dataset.kolor);
     case 'pokaz-odejmij': ui.odejmij = ui.odejmij === id ? null : id; break;
@@ -638,11 +709,36 @@ document.addEventListener('click', e => {
   rysuj();
 });
 
-document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
-  ui.zakladka = b.dataset.zakladka;
-  zapamietaj('zakladka', ui.zakladka);
-  rysuj();
-}));
+// raport otwiera sie po prawej stronie; waskie okno probujemy poszerzyc, a przy zamknieciu wraca
+const SZEROKOSC_Z_RAPORTEM = 760;
+let poszerzenie = 0;
+
+function otworzRaport(id) {
+  ui.raport = id;
+  ui.edycja = null;
+  zapamietaj('raport', id);
+  const brakuje = SZEROKOSC_Z_RAPORTEM - window.innerWidth;
+  if (brakuje > 0 && !poszerzenie) {
+    const o = Math.min(Math.max(brakuje, 420), screen.availWidth - window.outerWidth);
+    if (o > 0) {
+      try {
+        if (window.screenX + window.outerWidth + o > screen.availWidth) window.moveBy(-Math.min(window.screenX, o), 0);
+        window.resizeBy(o, 0);
+        poszerzenie = o;
+      } catch (e) { /* nie wolno - raport wysunie sie na cale okno */ }
+    }
+  }
+}
+
+function zamknijRaport() {
+  ui.raport = null;
+  ui.edycja = null;
+  zapamietaj('raport', '');
+  if (poszerzenie) {
+    try { window.resizeBy(-poszerzenie, 0); } catch (e) { /* trudno */ }
+    poszerzenie = 0;
+  }
+}
 
 document.addEventListener('change', e => {
   if (e.target.name === 'firmaId') {
@@ -669,6 +765,8 @@ document.addEventListener('keydown', e => {
     } else if (e.key === 'Escape') { ui.zmienNazwe = null; rysuj(); }
   } else if (e.key === 'Escape' && (ui.nowy || ui.reczny || ui.edycja || ui.odejmij || ui.kolor)) {
     ui.nowy = false; ui.reczny = null; ui.edycja = null; ui.odejmij = null; ui.kolor = null; rysuj();
+  } else if (e.key === 'Escape' && ui.raport) {
+    zamknijRaport(); rysuj();
   }
 });
 document.addEventListener('focusout', e => {

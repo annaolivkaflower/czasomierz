@@ -60,9 +60,18 @@ pytanie, co zrobić z tym czasem:
 
 ## Raport
 
-Zakładka **Raport** pokazuje czas z podziałem na firmy i projekty: dziś, ten tydzień,
-ten miesiąc, poprzedni miesiąc, ten rok, wszystko albo wybrane dni. Kliknięcie w projekt
-rozwija listę sesji — każdą można poprawić (✎) albo usunąć.
+Raport otwiera się w panelu **po prawej stronie okna**, obok listy projektów:
+
+- **ikonka słupków** na pasku projektu (zawsze w tym samym miejscu, przed ▶) — raport
+  tego jednego projektu z listą wszystkich jego sesji,
+- **Raport — wszystkie firmy** nad listą — czas z podziałem na firmy i projekty;
+  kliknięcie w projekt rozwija jego sesje.
+
+Okres do wyboru: dziś, ten tydzień, ten miesiąc, poprzedni miesiąc, ten rok, wszystko albo
+wybrane dni. Czasy są z sekundami (`1:32:05`) i przy trwającej sesji tykają razem z zegarem
+na górze. Każdą sesję można poprawić (✎) albo usunąć. Panel zamyka ✕, Esc albo ponowne
+kliknięcie w ikonkę. Jeśli okno jest wąskie, Czasomierz próbuje je poszerzyć; gdy się nie
+da, raport wysuwa się na całe okno.
 
 **⤓ Pobierz do Excela** zapisuje wybrany okres jako plik CSV.
 

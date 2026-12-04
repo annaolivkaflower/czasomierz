@@ -150,6 +150,7 @@
   .proj.aktywny { border-color: var(--akcent); box-shadow: 0 0 0 1px var(--akcent) inset; }
   .proj.aktywny .graj { background: var(--stop); color: var(--na-akcencie); }
   .opcje { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 10px 10px; }
+  .opcje .zwin { margin-left: auto; }
   .zakonczone-tytul { margin-top: 22px; color: var(--przygaszony); font-weight: 600; padding: 4px 0; }
   .proj.zakonczony { opacity: .7; }
   .pusto { color: var(--przygaszony); text-align: center; padding: 26px 10px; }
@@ -527,6 +528,7 @@ function htmlProjektu(p, f, w, dzis) {
     h += `<div class="opcje">
       <button class="p maly" data-akcja="zmien-nazwe" data-id="p:${p.id}">Zmień nazwę</button>
       <button class="p maly" data-akcja="zakoncz" data-id="${p.id}">Projekt skończony</button>
+      <button class="p maly zwin" data-akcja="menu" data-id="${p.id}" title="Schowaj te przyciski">▲ Zwiń</button>
     </div>`;
   }
   return h;

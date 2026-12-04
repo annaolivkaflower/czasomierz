@@ -56,10 +56,11 @@
   .cz-podglad b { color: var(--tekst); font-variant-numeric: tabular-nums; }
   .cz-podglad .uwaga { color: var(--stop); }
   .cz-stopka { display: flex; justify-content: center; }
-  .reczny-ramka { background: var(--karta); border: 1px solid var(--linia); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; display: grid; gap: 8px; }
-  .reczny-ramka .czas-zegar { margin-top: 0; }
-  .reczny-ramka .formularz { margin: 0; padding: 0; border: 0; }
-  .sekcja-tytul { font-size: 12px; font-weight: 600; color: var(--przygaszony); }
+  .cz-dla { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--przygaszony); }
+  .cz-dla b { color: var(--tekst); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .cz-dla .zamknij { width: 26px; height: 26px; font-size: 13px; margin-left: auto; }
+  .cz-dol { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--przygaszony); }
+  .czas-dokladnie { margin: 6px 0 0; }
   .link { color: var(--akcent); text-decoration: underline; padding: 0; font-size: inherit; }
   .odjete { color: var(--stop); }
   .bezczynny .t-zegar { color: var(--przygaszony); }
@@ -131,6 +132,10 @@
   .probka.inny input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; border: 0; padding: 0; }
   .nowa-firma-kolor { display: grid; gap: 6px; font-size: 12px; color: var(--przygaszony); }
   .proj { display: flex; align-items: center; gap: 10px; padding: 9px 8px 9px 0; background: var(--karta); border: 1px solid var(--linia); border-radius: 10px; margin-bottom: 6px; overflow: hidden; }
+  .proj { cursor: pointer; }
+  .proj:hover { border-color: var(--przygaszony); }
+  .proj.wybrany { border-color: var(--akcent); border-style: dashed; background: var(--akcent-jasny); }
+  .proj.wybrany:not(.aktywny) .graj { background: var(--karta); }
   .proj .graj:hover { filter: brightness(.95); box-shadow: 0 0 0 2px var(--akcent-jasny); }
   .proj .pasek { align-self: stretch; width: 4px; flex: none; }
   .proj .tresc { flex: 1; min-width: 0; }
@@ -207,7 +212,8 @@ const ui = {
   filtr: pamietane('filtr', ''),
   nowy: false,                   // otwarty formularz nowego projektu
   menu: null,                    // id projektu z rozwinietymi opcjami
-  reczny: null,                  // id projektu z formularzem "dodaj czas recznie"
+  wybrany: null,                 // projekt klikniety na liscie - dla niego jest zegar na gorze
+  dokladne: false,               // pod zegarem otwarte pola "dokladne godziny"
   zmienNazwe: null,              // 'p:id' albo 'f:id'
   pokazZakonczone: false,
   okres: pamietane('okres', 'tydzien'),
@@ -314,11 +320,10 @@ function rysujTeraz() {
         <button class="t-przycisk stop" data-akcja="stop" title="Zatrzymaj liczenie">■ Przerwa</button>
       </div>
       <div class="t-info">od ${godzina(new Date(w.start))}${htmlOdjetych(w)} · dziś na tym projekcie <span data-zegar="projekt-dzis"></span> · dziś razem <span data-zegar="dzis"></span></div>
-      ${ui.czas ? htmlZegaraCzasu(w.projektId, 'minus') : ''}`;
+      ${htmlGornegoZegara()}`;
   } else {
     const ostatni = [...S.wpisy].sort((a, b) => b.start.localeCompare(a.start)).find(w => projekt(w.projektId) && !projekt(w.projektId).zakonczony);
     const p = ostatni && projekt(ostatni.projektId);
-    // na przerwie zegar "odejmij / dopisz" dotyczy projektu sesji, ktora skonczyla sie jako ostatnia (jesli dzis)
     const zakonczona = [...S.wpisy].filter(w => w.koniec && projekt(w.projektId)).sort((a, b) => b.koniec.localeCompare(a.koniec))[0];
     const dzisiejsza = zakonczona && new Date(zakonczona.koniec) >= poczatekDnia(teraz()) ? zakonczona : null;
     el.className = 'bezczynny';
@@ -327,11 +332,28 @@ function rysujTeraz() {
       <div class="t-projekt" style="color:var(--przygaszony)">Teraz nic nie jest liczone</div>
       <div class="t-rzad">
         <div class="t-zegar">0:00:00</div>
+        ${projektZegara() ? przyciskCzasu() : ''}
         ${p ? `<button class="t-przycisk wznow" data-akcja="start" data-id="${p.id}" title="Wróć do: ${esc(p.nazwa)}">▶ ${esc(p.nazwa)}</button>` : ''}
       </div>
-      <div class="t-info">dziś razem <span data-zegar="dzis"></span> · kliknij ▶ przy projekcie, żeby zacząć liczyć</div>
-      ${dzisiejsza ? `<div class="t-info">ostatnio: ${esc(projekt(dzisiejsza.projektId).nazwa)}, ${godzina(new Date(dzisiejsza.start))}–${godzina(new Date(dzisiejsza.koniec))} (${hmm(msWpisu(dzisiejsza))})${htmlOdjetych(dzisiejsza)} ${przyciskCzasu()}</div>${ui.czas ? htmlZegaraCzasu(dzisiejsza.projektId, 'minus') : ''}` : ''}`;
+      <div class="t-info">dziś razem <span data-zegar="dzis"></span> · ▶ zaczyna liczyć · kliknij projekt, by dopisać lub odjąć czas</div>
+      ${dzisiejsza ? `<div class="t-info">ostatnio: ${esc(projekt(dzisiejsza.projektId).nazwa)}, ${godzina(new Date(dzisiejsza.start))}–${godzina(new Date(dzisiejsza.koniec))} (${hmm(msWpisu(dzisiejsza))})${htmlOdjetych(dzisiejsza)}</div>` : ''}
+      ${htmlGornegoZegara()}`;
   }
+}
+
+// zegar na gorze dotyczy projektu kliknietego na liscie, a bez wyboru - liczonego teraz albo ostatniego
+function projektZegara() {
+  if (ui.wybrany && projekt(ui.wybrany)) return projekt(ui.wybrany);
+  const w = aktywny();
+  if (w) return projekt(w.projektId);
+  const ostatni = [...S.wpisy].sort((a, b) => b.start.localeCompare(a.start)).find(x => projekt(x.projektId) && !projekt(x.projektId).zakonczony);
+  return ostatni ? projekt(ostatni.projektId) : null;
+}
+
+function htmlGornegoZegara() {
+  const p = ui.czas && projektZegara();
+  if (!p) return '';
+  return htmlZegaraCzasu(p, ui.wybrany ? 'plus' : 'minus') + (ui.dokladne ? htmlDokladnych(p) : '');
 }
 
 function przyciskCzasu() {
@@ -341,8 +363,11 @@ function przyciskCzasu() {
 
 /* zegar "odejmij / dopisz": po lewej odejmowanie, po prawej dopisywanie ostatnich X minut
    (od teraz wstecz). Pod spodem podglad, od ktorej do ktorej godziny i ile sie zmieni. */
-function htmlZegaraCzasu(projektId, fokus) {
-  return `<form class="czas-zegar" data-formularz="czas" data-id="${projektId}">
+function htmlZegaraCzasu(p, fokus) {
+  const f = firma(p.firmaId);
+  return `<form class="czas-zegar" data-formularz="czas" data-id="${p.id}">
+    <div class="cz-dla">dla projektu <span class="kropka" style="color:${f.kolor};margin:0"></span><b title="${esc(p.nazwa)}">${esc(p.nazwa)}</b>
+      <button type="button" class="zamknij" data-akcja="anuluj" title="Zamknij (Esc)">✕</button></div>
     <div class="cz-rzad">
       <div class="cz-strona minus">Odejmij ostatnie
         <span class="cz-pole"><input type="number" name="minus" min="1" max="1440" step="1" placeholder="0" ${fokus === 'minus' ? 'data-fokus' : ''}> min</span>
@@ -355,6 +380,8 @@ function htmlZegaraCzasu(projektId, fokus) {
       </div>
     </div>
     <div class="cz-podglad" data-podglad>Wpisz liczbę minut — pokażę, od której do której godziny.</div>
+    <div class="cz-dol"><span>Inny projekt? Kliknij go na liście.</span>
+      <button type="button" class="link" data-akcja="dokladne">${ui.dokladne ? 'schowaj dokładne godziny' : 'dokładne godziny / inny dzień…'}</button></div>
   </form>`;
 }
 
@@ -481,7 +508,8 @@ function htmlProjektow() {
 
 function htmlProjektu(p, f, w, dzis) {
   const czyAktywny = w && w.projektId === p.id;
-  let h = `<div class="proj ${czyAktywny ? 'aktywny' : ''}">
+  const wybrany = ui.czas && ui.wybrany === p.id;
+  let h = `<div class="proj ${czyAktywny ? 'aktywny' : ''} ${wybrany ? 'wybrany' : ''}" data-akcja="wybierz" data-id="${p.id}" title="Kliknij, żeby na górze dopisać albo odjąć czas tego projektu">
     <span class="pasek" style="background:${f.kolor}"></span>
     <button class="graj" data-akcja="${czyAktywny ? 'stop' : 'start'}" data-id="${p.id}" title="${czyAktywny ? 'Zatrzymaj — przerwa' : 'Zacznij liczyć czas tego projektu'}">${czyAktywny ? '■' : '▶'}</button>
     <div class="tresc">`;
@@ -498,11 +526,9 @@ function htmlProjektu(p, f, w, dzis) {
   if (ui.menu === p.id) {
     h += `<div class="opcje">
       <button class="p maly" data-akcja="zmien-nazwe" data-id="p:${p.id}">Zmień nazwę</button>
-      <button class="p maly" data-akcja="reczny" data-id="${p.id}">Dopisz czas ręcznie</button>
       <button class="p maly" data-akcja="zakoncz" data-id="${p.id}">Projekt skończony</button>
     </div>`;
   }
-  if (ui.reczny === p.id) h += htmlRecznego(p);
   return h;
 }
 
@@ -548,13 +574,10 @@ function ostatniaFirma() {
   return p ? p.firmaId : S.firmy[S.firmy.length - 1].id;
 }
 
-function htmlRecznego(p) {
+// dopisanie czasu z dokladnymi godzinami (takze z innego dnia) - pod zegarem na gorze
+function htmlDokladnych(p) {
   const dzis = dzienIso(new Date(teraz()));
-  return `<div class="reczny-ramka">
-    <div class="sekcja-tytul">Szybko — ostatnie minuty, licząc od teraz</div>
-    ${htmlZegaraCzasu(p.id, 'plus')}
-    <div class="sekcja-tytul" style="margin-top:4px">Albo wpisz dokładne godziny</div>
-    <form class="formularz" data-formularz="reczny" data-id="${p.id}">
+  return `<form class="formularz czas-dokladnie" data-formularz="reczny" data-id="${p.id}">
       <div class="rzad3">
         <label>Dzień<input type="date" name="dzien" value="${dzis}" max="${dzis}"></label>
         <label>Od<input type="time" name="od" required></label>
@@ -562,10 +585,8 @@ function htmlRecznego(p) {
       </div>
       <div class="przyciski">
         <button class="p glowny">Dopisz do „${esc(p.nazwa)}”</button>
-        <button class="p" type="button" data-akcja="anuluj">Zamknij</button>
       </div>
-    </form>
-  </div>`;
+    </form>`;
 }
 
 /* ---------- raport ---------- */
@@ -751,15 +772,20 @@ document.addEventListener('click', e => {
     case 'zamknij-raport': zamknijRaport(); break;
     case 'kolor': ui.kolor = ui.kolor === id ? null : id; break;
     case 'ustaw-kolor': e.preventDefault(); return ustawKolor(id, el.dataset.kolor);
-    case 'pokaz-czas': ui.czas = !ui.czas; break;
+    case 'pokaz-czas': ui.czas = !ui.czas; ui.wybrany = null; ui.dokladne = false; break;
+    case 'wybierz':
+      if (ui.czas && ui.wybrany === id) { ui.czas = false; ui.wybrany = null; }
+      else { ui.czas = true; ui.wybrany = id; }
+      ui.dokladne = false;
+      break;
+    case 'dokladne': ui.dokladne = !ui.dokladne; break;
     case 'odejmij': return akcja('/api/wpis/odejmij', { id, minuty: Number(el.dataset.minuty) });
     case 'luka': return akcja('/api/luka', { decyzja: el.dataset.decyzja });
-    case 'nowy': ui.nowy = true; ui.reczny = null; break;
-    case 'anuluj': ui.nowy = false; ui.reczny = null; ui.edycja = null; ui.czas = false; break;
+    case 'nowy': ui.nowy = true; break;
+    case 'anuluj': ui.nowy = false; ui.edycja = null; zamknijZegar(); break;
     case 'filtr': ui.filtr = id; zapamietaj('filtr', id); break;
-    case 'menu': ui.menu = ui.menu === id ? null : id; ui.reczny = null; break;
+    case 'menu': ui.menu = ui.menu === id ? null : id; break;
     case 'zmien-nazwe': ui.zmienNazwe = id; ui.menu = null; break;
-    case 'reczny': ui.reczny = id; ui.menu = null; ui.nowy = false; break;
     case 'zakoncz': ui.menu = null; return akcja('/api/projekt/zmien', { id, zakonczony: true });
     case 'przywroc': return akcja('/api/projekt/zmien', { id, zakonczony: false });
     case 'usun-projekt': {
@@ -842,8 +868,8 @@ document.addEventListener('keydown', e => {
       ui.zmienNazwe = null;
       akcja(rodzaj === 'p' ? '/api/projekt/zmien' : '/api/firma/zmien', { id, nazwa: el.value });
     } else if (e.key === 'Escape') { ui.zmienNazwe = null; rysuj(); }
-  } else if (e.key === 'Escape' && (ui.nowy || ui.reczny || ui.edycja || ui.czas || ui.kolor)) {
-    ui.nowy = false; ui.reczny = null; ui.edycja = null; ui.czas = false; ui.kolor = null; rysuj();
+  } else if (e.key === 'Escape' && (ui.nowy || ui.edycja || ui.czas || ui.kolor)) {
+    ui.nowy = false; ui.edycja = null; ui.kolor = null; zamknijZegar(); rysuj();
   } else if (e.key === 'Escape' && ui.raport) {
     zamknijRaport(); rysuj();
   }
@@ -865,7 +891,7 @@ document.addEventListener('submit', async e => {
     let koniec = naDzien(d.dzien, d.do);
     if (d.do <= d.od) koniec = new Date(new Date(koniec).getTime() + 864e5).toISOString(); // praca po polnocy
     ok = await api('/api/wpis', { projektId: f.dataset.id, start: naDzien(d.dzien, d.od), koniec });
-    if (ok) ui.reczny = null;
+    if (ok) zamknijZegar();
   } else if (f.dataset.formularz === 'sesja') {
     let koniec = d.do ? naDzien(d.dzien, d.do) : null;
     if (koniec && d.do <= d.od) koniec = new Date(new Date(koniec).getTime() + 864e5).toISOString();
@@ -878,7 +904,7 @@ document.addEventListener('submit', async e => {
     const minuty = Number(d[strona]);
     if (!minuty) { pokazBlad('Wpisz liczbę minut po stronie „' + (strona === 'plus' ? 'Dopisz' : 'Odejmij') + '”.'); return; }
     ok = await api('/api/czas', { projektId: f.dataset.id, minuty, kierunek: strona === 'plus' ? 'dopisz' : 'odejmij' });
-    if (ok) { ui.czas = false; ui.reczny = null; }
+    if (ok) zamknijZegar();
   }
   if (ok) rysuj();
 });
@@ -894,6 +920,12 @@ function ustawKolor(id, kolor) {
   inny.classList.toggle('wybrana', wlasny);
   inny.style.background = wlasny ? kolor : '';
   inny.firstChild.textContent = wlasny ? '' : '+';
+}
+
+function zamknijZegar() {
+  ui.czas = false;
+  ui.wybrany = null;
+  ui.dokladne = false;
 }
 
 /* ---------- bledy ---------- */

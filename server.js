@@ -103,6 +103,77 @@ function zamknij(wpis, kiedy) {
   }
 }
 
+// Wycina z sesji projektu przedzial od-doK (ms). Trwajaca sesja: czesc sprzed przedzialu
+// zostaje jako zamknieta, a licznik liczy dalej od teraz.
+function wytnijCzas(projektId, od, doK, minuty) {
+  const iso = ms => new Date(ms).toISOString();
+  let wyciete = 0;
+  const nowe = [], doUsuniecia = new Set();
+  for (const w of baza.wpisy) {
+    if (w.projektId !== projektId) continue;
+    const s = new Date(w.start).getTime(), k = w.koniec ? new Date(w.koniec).getTime() : doK;
+    const a = Math.max(s, od), b = Math.min(k, doK);
+    if (b <= a) continue;
+    wyciete += b - a;
+    if (!w.koniec) {
+      if (s < od) nowe.push({ id: noweId(), projektId, start: w.start, koniec: iso(od), odjeto: w.odjeto });
+      w.start = iso(doK);
+      w.sygnal = iso(doK);
+      delete w.odjeto;
+    } else if (s >= od && k <= doK) {
+      doUsuniecia.add(w);
+    } else if (s < od && k > doK) {
+      nowe.push({ id: noweId(), projektId, start: iso(doK), koniec: w.koniec });
+      w.koniec = iso(od);
+    } else if (s < od) {
+      w.koniec = iso(od);
+    } else {
+      w.start = iso(doK);
+    }
+  }
+  if (!wyciete) throw new Error('W ostatnich ' + minuty + ' min ten projekt nie był liczony — nie ma czego odjąć.');
+  baza.wpisy = baza.wpisy.filter(w => !doUsuniecia.has(w));
+  for (const n of nowe) { if (!n.odjeto) delete n.odjeto; baza.wpisy.push(n); }
+  // przyciete sesje: odjete minuty nie wieksze niz sesja, okruchy krotsze niz 10 s znikaja
+  for (const w of baza.wpisy.filter(w => w.projektId === projektId && w.koniec)) {
+    if (!w.odjeto) continue;
+    const m = Math.min(w.odjeto, Math.floor(msCalosci(w) / 60000));
+    if (m) w.odjeto = m; else delete w.odjeto;
+  }
+  baza.wpisy = baza.wpisy.filter(w => w.projektId !== projektId || !w.koniec || msWpisu(w) >= MIN_SESJA_MS);
+}
+
+// Dopisuje przedzial od-doK do projektu, laczac go z sesjami projektu, ktore na niego zachodza
+// (zeby ten sam czas nie liczyl sie dwa razy). Trwajaca sesja zaczyna sie wtedy wczesniej.
+function dopiszCzas(projektId, od, doK) {
+  const iso = ms => new Date(ms).toISOString();
+  const czasy = w => [new Date(w.start).getTime(), w.koniec ? new Date(w.koniec).getTime() : doK];
+  const zachodzace = baza.wpisy.filter(w => {
+    if (w.projektId !== projektId) return false;
+    const [s, k] = czasy(w);
+    return s <= doK && k >= od;
+  });
+  let start = od, koniec = doK, odjeto = 0, bylo = 0;
+  for (const w of zachodzace) {
+    const [s, k] = czasy(w);
+    start = Math.min(start, s);
+    koniec = Math.max(koniec, k);
+    odjeto += w.odjeto || 0;
+    bylo += Math.min(k, doK) - Math.max(s, od);
+  }
+  if (bylo >= doK - od - 1000) throw new Error('Ten czas jest już policzony dla tego projektu.');
+  const aktywna = zachodzace.find(w => !w.koniec);
+  baza.wpisy = baza.wpisy.filter(w => !zachodzace.includes(w) || w === aktywna);
+  if (aktywna) {
+    aktywna.start = iso(start);
+    if (odjeto) aktywna.odjeto = odjeto; else delete aktywna.odjeto;
+  } else {
+    const w = { id: noweId(), projektId, start: iso(start), koniec: iso(koniec) };
+    if (odjeto) w.odjeto = odjeto;
+    baza.wpisy.push(w);
+  }
+}
+
 function rozpocznij(projektId, kiedy) {
   const w = aktywny();
   if (w) zamknij(w, kiedy);
@@ -386,6 +457,17 @@ const AKCJE = {
   'POST /api/wpis/odejmij': d => {
     const w = znajdz(baza.wpisy, d.id, 'wpis');
     ustawOdjete(w, (w.odjeto || 0) + Number(d.minuty));
+  },
+
+  // zegar z "odejmij / dopisz": dotyczy zawsze ostatnich X minut, liczac od teraz
+  'POST /api/czas': d => {
+    const projektId = znajdz(baza.projekty, d.projektId, 'projekt').id;
+    const minuty = Number(d.minuty);
+    if (!Number.isInteger(minuty) || minuty < 1 || minuty > 24 * 60) throw new Error('Wpisz liczbę minut (od 1 do 1440).');
+    const doK = Date.now(), od = doK - minuty * 60000;
+    if (d.kierunek === 'odejmij') wytnijCzas(projektId, od, doK, minuty);
+    else if (d.kierunek === 'dopisz') dopiszCzas(projektId, od, doK);
+    else throw new Error('Nieznana operacja.');
   },
 
   'POST /api/wpis/usun': d => {

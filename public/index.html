@@ -40,8 +40,26 @@
   .t-rzad .t-odejmij { margin-left: auto; }
   .t-rzad .t-odejmij + .t-przycisk { margin-left: 0; }
   .t-info .t-odejmij { padding: 1px 7px; border-radius: 6px; font-size: 12px; margin-left: 2px; }
-  .t-odejmij-form { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--stop-jasny); font-size: 13px; }
-  .t-odejmij-form input { width: 64px; padding: 4px 6px; border: 1px solid var(--linia); border-radius: 7px; background: var(--karta); text-align: right; }
+  /* zegar "odejmij / dopisz" - ostatnie minuty liczone od teraz */
+  .czas-zegar { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--akcent-jasny); display: grid; gap: 8px; }
+  .cz-rzad { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
+  .cz-strona { display: grid; gap: 4px; justify-items: center; font-size: 12px; color: var(--przygaszony); }
+  .cz-strona .cz-pole { display: flex; align-items: center; gap: 4px; color: var(--tekst); }
+  .cz-strona input { width: 62px; padding: 5px 6px; border: 1px solid var(--linia); border-radius: 7px; background: var(--karta); text-align: right; font-size: 14px; }
+  .cz-strona .p { width: 100%; max-width: 120px; }
+  .cz-strona.minus .p { color: var(--stop); font-weight: 600; }
+  .cz-strona.plus .p { background: var(--akcent); border-color: var(--akcent); color: var(--na-akcencie); font-weight: 600; }
+  .cz-zegar { text-align: center; }
+  .cz-zegar b { display: block; font-size: 26px; font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .cz-zegar small { color: var(--przygaszony); font-size: 11px; }
+  .cz-podglad { font-size: 12px; color: var(--przygaszony); text-align: center; min-height: 1.4em; }
+  .cz-podglad b { color: var(--tekst); font-variant-numeric: tabular-nums; }
+  .cz-podglad .uwaga { color: var(--stop); }
+  .cz-stopka { display: flex; justify-content: center; }
+  .reczny-ramka { background: var(--karta); border: 1px solid var(--linia); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; display: grid; gap: 8px; }
+  .reczny-ramka .czas-zegar { margin-top: 0; }
+  .reczny-ramka .formularz { margin: 0; padding: 0; border: 0; }
+  .sekcja-tytul { font-size: 12px; font-weight: 600; color: var(--przygaszony); }
   .link { color: var(--akcent); text-decoration: underline; padding: 0; font-size: inherit; }
   .odjete { color: var(--stop); }
   .bezczynny .t-zegar { color: var(--przygaszony); }
@@ -112,8 +130,8 @@
   .probka.inny { display: grid; place-items: center; cursor: pointer; font-size: 15px; color: #fff; background: conic-gradient(#b5532f, #c08a2b, #6b7a4f, #4f6d7a, #3f5a8a, #7d3c55, #b5532f); }
   .probka.inny input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; border: 0; padding: 0; }
   .nowa-firma-kolor { display: grid; gap: 6px; font-size: 12px; color: var(--przygaszony); }
-  .proj { display: flex; align-items: center; gap: 10px; padding: 9px 8px 9px 0; background: var(--karta); border: 1px solid var(--linia); border-radius: 10px; margin-bottom: 6px; overflow: hidden; cursor: pointer; }
-  .proj:hover { border-color: var(--przygaszony); }
+  .proj { display: flex; align-items: center; gap: 10px; padding: 9px 8px 9px 0; background: var(--karta); border: 1px solid var(--linia); border-radius: 10px; margin-bottom: 6px; overflow: hidden; }
+  .proj .graj:hover { filter: brightness(.95); box-shadow: 0 0 0 2px var(--akcent-jasny); }
   .proj .pasek { align-self: stretch; width: 4px; flex: none; }
   .proj .tresc { flex: 1; min-width: 0; }
   .proj .nazwa { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -196,7 +214,7 @@ const ui = {
   od: '', do: '',
   rozwiniete: new Set(),         // projekty rozwiniete w raporcie
   edycja: null,                  // id edytowanej sesji
-  odejmij: null,                 // id sesji z otwartym polem "odejmij minuty"
+  czas: false,                   // otwarty zegar "odejmij / dopisz" na gorze
   kolor: null                    // id firmy z otwartym wyborem koloru
 };
 
@@ -233,7 +251,6 @@ const teraz = () => Date.now() + przesuniecie;
 const dwa = n => String(n).padStart(2, '0');
 // "odjeto" to minuty odjete recznie przyciskiem -5 min (np. telefon w trakcie pracy)
 const msWpisu = w => Math.max(0, (w.koniec ? new Date(w.koniec) : teraz()) - new Date(w.start) - (w.odjeto || 0) * 60000);
-const ODEJMIJ_DOMYSLNIE = 5;     // podpowiadana liczba minut w polu "odejmij"
 const hmm = ms => { const m = Math.floor(ms / 60000); return Math.floor(m / 60) + ':' + dwa(m % 60); };
 const hmmss = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 3600) + ':' + dwa(Math.floor(s / 60) % 60) + ':' + dwa(s % 60); };
 const godzina = d => dwa(d.getHours()) + ':' + dwa(d.getMinutes());
@@ -293,15 +310,15 @@ function rysujTeraz() {
       <div class="t-projekt" title="${esc(p.nazwa)}">${esc(p.nazwa)}</div>
       <div class="t-rzad">
         <div class="t-zegar" data-zegar="sesja"></div>
-        ${przyciskOdejmij(w)}
+        ${przyciskCzasu()}
         <button class="t-przycisk stop" data-akcja="stop" title="Zatrzymaj liczenie">■ Przerwa</button>
       </div>
       <div class="t-info">od ${godzina(new Date(w.start))}${htmlOdjetych(w)} · dziś na tym projekcie <span data-zegar="projekt-dzis"></span> · dziś razem <span data-zegar="dzis"></span></div>
-      ${htmlFormOdejmij(w)}`;
+      ${ui.czas ? htmlZegaraCzasu(w.projektId, 'minus') : ''}`;
   } else {
     const ostatni = [...S.wpisy].sort((a, b) => b.start.localeCompare(a.start)).find(w => projekt(w.projektId) && !projekt(w.projektId).zakonczony);
     const p = ostatni && projekt(ostatni.projektId);
-    // na przerwie "odejmij" dotyczy sesji, ktora skonczyla sie jako ostatnia (jesli dzis)
+    // na przerwie zegar "odejmij / dopisz" dotyczy projektu sesji, ktora skonczyla sie jako ostatnia (jesli dzis)
     const zakonczona = [...S.wpisy].filter(w => w.koniec && projekt(w.projektId)).sort((a, b) => b.koniec.localeCompare(a.koniec))[0];
     const dzisiejsza = zakonczona && new Date(zakonczona.koniec) >= poczatekDnia(teraz()) ? zakonczona : null;
     el.className = 'bezczynny';
@@ -312,24 +329,71 @@ function rysujTeraz() {
         <div class="t-zegar">0:00:00</div>
         ${p ? `<button class="t-przycisk wznow" data-akcja="start" data-id="${p.id}" title="Wróć do: ${esc(p.nazwa)}">▶ ${esc(p.nazwa)}</button>` : ''}
       </div>
-      <div class="t-info">dziś razem <span data-zegar="dzis"></span> · kliknij projekt, żeby zacząć liczyć</div>
-      ${dzisiejsza ? `<div class="t-info">ostatnio: ${esc(projekt(dzisiejsza.projektId).nazwa)}, ${godzina(new Date(dzisiejsza.start))}–${godzina(new Date(dzisiejsza.koniec))} (${hmm(msWpisu(dzisiejsza))})${htmlOdjetych(dzisiejsza)} ${przyciskOdejmij(dzisiejsza)}</div>${htmlFormOdejmij(dzisiejsza)}` : ''}`;
+      <div class="t-info">dziś razem <span data-zegar="dzis"></span> · kliknij ▶ przy projekcie, żeby zacząć liczyć</div>
+      ${dzisiejsza ? `<div class="t-info">ostatnio: ${esc(projekt(dzisiejsza.projektId).nazwa)}, ${godzina(new Date(dzisiejsza.start))}–${godzina(new Date(dzisiejsza.koniec))} (${hmm(msWpisu(dzisiejsza))})${htmlOdjetych(dzisiejsza)} ${przyciskCzasu()}</div>${ui.czas ? htmlZegaraCzasu(dzisiejsza.projektId, 'minus') : ''}` : ''}`;
   }
 }
 
-function przyciskOdejmij(w) {
-  return `<button class="t-odejmij" data-akcja="pokaz-odejmij" data-id="${w.id}"
-    title="Odejmij minuty od tej sesji — np. gdy odebrałaś telefon i nie zatrzymałaś licznika">− Odejmij…</button>`;
+function przyciskCzasu() {
+  return `<button class="t-odejmij" data-akcja="pokaz-czas"
+    title="Odejmij albo dopisz ostatnie minuty — np. gdy odebrałaś telefon albo zapomniałaś włączyć licznik">± Czas…</button>`;
 }
 
-function htmlFormOdejmij(w) {
-  if (ui.odejmij !== w.id) return '';
-  return `<form class="t-odejmij-form" data-formularz="odejmij" data-id="${w.id}">
-    Odejmij od tej sesji
-    <input type="number" name="minuty" min="1" step="1" value="${ODEJMIJ_DOMYSLNIE}" required data-fokus> min
-    <button class="p maly glowny">Odejmij</button>
-    <button class="p maly" type="button" data-akcja="anuluj">Anuluj</button>
+/* zegar "odejmij / dopisz": po lewej odejmowanie, po prawej dopisywanie ostatnich X minut
+   (od teraz wstecz). Pod spodem podglad, od ktorej do ktorej godziny i ile sie zmieni. */
+function htmlZegaraCzasu(projektId, fokus) {
+  return `<form class="czas-zegar" data-formularz="czas" data-id="${projektId}">
+    <div class="cz-rzad">
+      <div class="cz-strona minus">Odejmij ostatnie
+        <span class="cz-pole"><input type="number" name="minus" min="1" max="1440" step="1" placeholder="0" ${fokus === 'minus' ? 'data-fokus' : ''}> min</span>
+        <button class="p maly" value="minus">− Odejmij</button>
+      </div>
+      <div class="cz-zegar"><b data-zegar="teraz">${godzinaSek(new Date(teraz()))}</b><small>teraz</small></div>
+      <div class="cz-strona plus">Dopisz ostatnie
+        <span class="cz-pole"><input type="number" name="plus" min="1" max="1440" step="1" placeholder="0" ${fokus === 'plus' ? 'data-fokus' : ''}> min</span>
+        <button class="p maly" value="plus">+ Dopisz</button>
+      </div>
+    </div>
+    <div class="cz-podglad" data-podglad>Wpisz liczbę minut — pokażę, od której do której godziny.</div>
   </form>`;
+}
+
+const godzinaSek = d => godzina(d) + ':' + dwa(d.getSeconds());
+
+// ile czasu danego projektu (albo innych projektow) przypada na przedzial od-doK
+function nakladanie(od, doK, warunek) {
+  let ms = 0;
+  for (const w of S.wpisy) {
+    if (!warunek(w)) continue;
+    const a = Math.max(new Date(w.start).getTime(), od), b = Math.min(w.koniec ? new Date(w.koniec).getTime() : doK, doK);
+    if (b > a) ms += b - a;
+  }
+  return ms;
+}
+
+function podgladCzasu(form) {
+  const el = form.querySelector('[data-podglad]');
+  const kierunek = form.elements.minus.value ? 'minus' : form.elements.plus.value ? 'plus' : '';
+  const minuty = Number(form.elements[kierunek] ? form.elements[kierunek].value : 0);
+  if (!kierunek || !Number.isInteger(minuty) || minuty < 1) {
+    el.innerHTML = 'Wpisz liczbę minut — pokażę, od której do której godziny.';
+    return;
+  }
+  const pid = form.dataset.id, doK = teraz(), od = doK - minuty * 60000;
+  const zakres = `od <b>${godzina(new Date(od))}</b> do <b>${godzina(new Date(doK))}</b>`;
+  const tego = nakladanie(od, doK, w => w.projektId === pid);
+  if (kierunek === 'minus') {
+    el.innerHTML = tego
+      ? `Odejmie <b>${hmmss(tego)}</b> — czas ${zakres}`
+      : `<span class="uwaga">W tym czasie (${zakres}) projekt nie był liczony — nie ma czego odjąć.</span>`;
+  } else {
+    const dopisze = minuty * 60000 - tego;
+    const inne = S.wpisy.filter(w => w.projektId !== pid && nakladanie(od, doK, x => x === w) > 0).map(w => projekt(w.projektId)).filter(Boolean);
+    const nazwy = [...new Set(inne.map(x => '„' + esc(x.nazwa) + '”'))].join(', ');
+    el.innerHTML = dopisze > 999
+      ? `Dopisze <b>${hmmss(dopisze)}</b> — czas ${zakres}${nazwy ? ` · <span class="uwaga">w tym czasie liczył się też ${nazwy}</span>` : ''}`
+      : `<span class="uwaga">Ten czas (${zakres}) jest już policzony dla tego projektu.</span>`;
+  }
 }
 
 function htmlOdjetych(w) {
@@ -417,8 +481,9 @@ function htmlProjektow() {
 
 function htmlProjektu(p, f, w, dzis) {
   const czyAktywny = w && w.projektId === p.id;
-  let h = `<div class="proj ${czyAktywny ? 'aktywny' : ''}" data-akcja="${czyAktywny ? 'stop' : 'start'}" data-id="${p.id}" title="${czyAktywny ? 'Kliknij, żeby zrobić przerwę' : 'Kliknij, żeby liczyć czas tego projektu'}">
+  let h = `<div class="proj ${czyAktywny ? 'aktywny' : ''}">
     <span class="pasek" style="background:${f.kolor}"></span>
+    <button class="graj" data-akcja="${czyAktywny ? 'stop' : 'start'}" data-id="${p.id}" title="${czyAktywny ? 'Zatrzymaj — przerwa' : 'Zacznij liczyć czas tego projektu'}">${czyAktywny ? '■' : '▶'}</button>
     <div class="tresc">`;
   if (ui.zmienNazwe === 'p:' + p.id) {
     h += `<input data-fokus data-zmiana="p:${p.id}" value="${esc(p.nazwa)}" style="width:100%">`;
@@ -428,7 +493,6 @@ function htmlProjektu(p, f, w, dzis) {
   h += `<div class="czasy">dziś <span data-zegar="p-dzis" data-id="${p.id}">${hmm(sumaProjektu(p.id, dzis))}</span> · razem <span data-zegar="p-razem" data-id="${p.id}">${hmm(sumaProjektu(p.id))}</span></div>
     </div>
     ${przyciskRaportu(p)}
-    <button class="graj">${czyAktywny ? '■' : '▶'}</button>
     <button class="menu" data-akcja="menu" data-id="${p.id}" title="Więcej">⋯</button>
   </div>`;
   if (ui.menu === p.id) {
@@ -486,17 +550,22 @@ function ostatniaFirma() {
 
 function htmlRecznego(p) {
   const dzis = dzienIso(new Date(teraz()));
-  return `<form class="formularz" data-formularz="reczny" data-id="${p.id}">
-    <div class="rzad3">
-      <label>Dzień<input type="date" name="dzien" value="${dzis}" max="${dzis}"></label>
-      <label>Od<input type="time" name="od" required data-fokus></label>
-      <label>Do<input type="time" name="do" required></label>
-    </div>
-    <div class="przyciski">
-      <button class="p glowny">Dopisz do „${esc(p.nazwa)}”</button>
-      <button class="p" type="button" data-akcja="anuluj">Anuluj</button>
-    </div>
-  </form>`;
+  return `<div class="reczny-ramka">
+    <div class="sekcja-tytul">Szybko — ostatnie minuty, licząc od teraz</div>
+    ${htmlZegaraCzasu(p.id, 'plus')}
+    <div class="sekcja-tytul" style="margin-top:4px">Albo wpisz dokładne godziny</div>
+    <form class="formularz" data-formularz="reczny" data-id="${p.id}">
+      <div class="rzad3">
+        <label>Dzień<input type="date" name="dzien" value="${dzis}" max="${dzis}"></label>
+        <label>Od<input type="time" name="od" required></label>
+        <label>Do<input type="time" name="do" required></label>
+      </div>
+      <div class="przyciski">
+        <button class="p glowny">Dopisz do „${esc(p.nazwa)}”</button>
+        <button class="p" type="button" data-akcja="anuluj">Zamknij</button>
+      </div>
+    </form>
+  </div>`;
 }
 
 /* ---------- raport ---------- */
@@ -657,8 +726,10 @@ function tykaj() {
       case 'p-dzis': if (w && el.dataset.id === w.projektId) el.textContent = hmm(sumaProjektu(w.projektId, dzis)); break;
       case 'p-razem': if (w && el.dataset.id === w.projektId) el.textContent = hmm(sumaProjektu(w.projektId)); break;
       case 'okres': if (w) el.textContent = hmmss(sumaOkresu(el.dataset)); break;
+      case 'teraz': el.textContent = godzinaSek(new Date(teraz())); break;
     }
   }
+  document.querySelectorAll('form[data-formularz="czas"]').forEach(podgladCzasu);
   // tytul okna widac po najechaniu na ikone na pasku zadan
   const p = w && projekt(w.projektId);
   document.title = p ? hmm(msWpisu(w)) + ' · ' + p.nazwa + ' — Czasomierz' : 'Przerwa — Czasomierz';
@@ -680,11 +751,11 @@ document.addEventListener('click', e => {
     case 'zamknij-raport': zamknijRaport(); break;
     case 'kolor': ui.kolor = ui.kolor === id ? null : id; break;
     case 'ustaw-kolor': e.preventDefault(); return ustawKolor(id, el.dataset.kolor);
-    case 'pokaz-odejmij': ui.odejmij = ui.odejmij === id ? null : id; break;
+    case 'pokaz-czas': ui.czas = !ui.czas; break;
     case 'odejmij': return akcja('/api/wpis/odejmij', { id, minuty: Number(el.dataset.minuty) });
     case 'luka': return akcja('/api/luka', { decyzja: el.dataset.decyzja });
     case 'nowy': ui.nowy = true; ui.reczny = null; break;
-    case 'anuluj': ui.nowy = false; ui.reczny = null; ui.edycja = null; ui.odejmij = null; break;
+    case 'anuluj': ui.nowy = false; ui.reczny = null; ui.edycja = null; ui.czas = false; break;
     case 'filtr': ui.filtr = id; zapamietaj('filtr', id); break;
     case 'menu': ui.menu = ui.menu === id ? null : id; ui.reczny = null; break;
     case 'zmien-nazwe': ui.zmienNazwe = id; ui.menu = null; break;
@@ -740,6 +811,14 @@ function zamknijRaport() {
   }
 }
 
+document.addEventListener('input', e => {
+  const f = e.target.form;
+  if (!f || f.dataset.formularz !== 'czas') return;
+  const druga = e.target.name === 'minus' ? 'plus' : e.target.name === 'plus' ? 'minus' : null;
+  if (druga && e.target.value) f.elements[druga].value = '';
+  podgladCzasu(f);
+});
+
 document.addEventListener('change', e => {
   if (e.target.name === 'firmaId') {
     const nowa = e.target.form.elements.nowaFirma;
@@ -763,8 +842,8 @@ document.addEventListener('keydown', e => {
       ui.zmienNazwe = null;
       akcja(rodzaj === 'p' ? '/api/projekt/zmien' : '/api/firma/zmien', { id, nazwa: el.value });
     } else if (e.key === 'Escape') { ui.zmienNazwe = null; rysuj(); }
-  } else if (e.key === 'Escape' && (ui.nowy || ui.reczny || ui.edycja || ui.odejmij || ui.kolor)) {
-    ui.nowy = false; ui.reczny = null; ui.edycja = null; ui.odejmij = null; ui.kolor = null; rysuj();
+  } else if (e.key === 'Escape' && (ui.nowy || ui.reczny || ui.edycja || ui.czas || ui.kolor)) {
+    ui.nowy = false; ui.reczny = null; ui.edycja = null; ui.czas = false; ui.kolor = null; rysuj();
   } else if (e.key === 'Escape' && ui.raport) {
     zamknijRaport(); rysuj();
   }
@@ -792,9 +871,14 @@ document.addEventListener('submit', async e => {
     if (koniec && d.do <= d.od) koniec = new Date(new Date(koniec).getTime() + 864e5).toISOString();
     ok = await api('/api/wpis/zmien', { id: f.dataset.id, start: naDzien(d.dzien, d.od), koniec, odjeto: Number(d.odjeto || 0) });
     if (ok) ui.edycja = null;
-  } else if (f.dataset.formularz === 'odejmij') {
-    ok = await api('/api/wpis/odejmij', { id: f.dataset.id, minuty: Number(d.minuty) });
-    if (ok) ui.odejmij = null;
+  } else if (f.dataset.formularz === 'czas') {
+    // Enter w polu liczy sie dla tej strony, w ktorej sie pisze; inaczej - kliknietego przycisku
+    const fokus = document.activeElement && document.activeElement.name;
+    const strona = fokus === 'minus' || fokus === 'plus' ? fokus : przycisk && przycisk.value;
+    const minuty = Number(d[strona]);
+    if (!minuty) { pokazBlad('Wpisz liczbę minut po stronie „' + (strona === 'plus' ? 'Dopisz' : 'Odejmij') + '”.'); return; }
+    ok = await api('/api/czas', { projektId: f.dataset.id, minuty, kierunek: strona === 'plus' ? 'dopisz' : 'odejmij' });
+    if (ok) { ui.czas = false; ui.reczny = null; }
   }
   if (ok) rysuj();
 });

@@ -21,21 +21,24 @@ albo `Czasomierz.vbs`. Autostart wyłącza **`Odinstaluj-autostart.bat`** (dane 
 
 ## Codzienna obsługa
 
-- **Kliknięcie w projekt** — zaczyna liczyć jego czas. Jeśli liczył się inny projekt,
-  zatrzymuje się sam, więc przeskok do innego zadania to jedno kliknięcie.
+- **▶ przy projekcie** (po lewej stronie nazwy) — zaczyna liczyć jego czas. Jeśli liczył się
+  inny projekt, zatrzymuje się sam, więc przeskok do innego zadania to jedno kliknięcie.
+  Samo kliknięcie w pasek projektu niczego nie włącza.
 - **■ Przerwa** — zatrzymuje liczenie. W czasie przerwy na górze jest przycisk
   **▶ nazwa projektu**, który jednym kliknięciem wraca do ostatniego zadania.
-- **− Odejmij…** (obok przycisku Przerwa) — gdy odebrałaś telefon i nie zatrzymałaś
-  licznika: wpisujesz, ile minut odjąć (podpowiada 5), i Enter. Można odejmować kilka
-  razy, a **cofnij** oddaje cały odjęty czas. Na przerwie ten sam przycisk dotyczy
-  ostatniej dzisiejszej sesji. Godziny od–do zostają prawdziwe, w raporcie przy sesji
-  widać np. „−12 min”, a w pliku CSV jest kolumna *Odjęte (min)*. Starsze sesje
-  poprawisz w raporcie (✎ → „Odjęte minuty”).
+- **± Czas…** (obok przycisku Przerwa) — zegar z aktualną godziną. Po lewej **odejmujesz**
+  ostatnie minuty (np. odebrałaś telefon i nie zatrzymałaś licznika), po prawej
+  **dopisujesz** ostatnie minuty (np. zapomniałaś włączyć licznik). Wpisujesz liczbę minut,
+  a pod zegarem widać, od której do której godziny to będzie i ile czasu się zmieni;
+  Enter albo przycisk zatwierdza. Czas liczy się zawsze wstecz od teraz, więc w raporcie
+  zostają prawdziwe godziny (np. odjęcie 5 min dzieli sesję na 15:08–15:23 i dalej od 15:28).
+  Na przerwie ten sam zegar dotyczy projektu z ostatniej dzisiejszej sesji. Starsze sesje
+  poprawisz w raporcie (✎), także pole „Odjęte minuty”.
 - **+ Nowy projekt** — wybierasz firmę (albo „+ nowa firma…”), wpisujesz nazwę
   i **Utwórz i zacznij liczyć**. Pozostałe projekty czekają na liście, nic się nie gubi.
 - Chipy z nazwami firm u góry listy pokazują projekty tylko jednej firmy.
-- Pod **⋯** przy projekcie: zmiana nazwy, **dopisanie czasu ręcznie** (gdy zapomnisz
-  włączyć licznik) i **Projekt skończony** — projekt znika z listy, ale jego czas zostaje
+- Pod **⋯** przy projekcie: zmiana nazwy, **Dopisz czas ręcznie** — ten sam zegar
+  „odejmij / dopisz ostatnie minuty” albo dokładne godziny od–do dowolnego dnia i **Projekt skończony** — projekt znika z listy, ale jego czas zostaje
   w raporcie. Zakończone projekty są na dole listy i można je przywrócić.
 - Ołówek przy nazwie firmy zmienia jej nazwę.
 - **Kolor firmy** — kliknij kolorowe kółko przed nazwą firmy i wybierz gotowy kolor albo

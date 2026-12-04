@@ -150,7 +150,8 @@
   .proj.aktywny { border-color: var(--akcent); box-shadow: 0 0 0 1px var(--akcent) inset; }
   .proj.aktywny .graj { background: var(--stop); color: var(--na-akcencie); }
   .opcje { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 10px 10px; }
-  .opcje .zwin { margin-left: auto; }
+  .opcje .zwin, .przyciski .zwin { margin-left: auto; }
+  .sesje-dol { display: flex; justify-content: flex-end; padding-top: 6px; }
   .zakonczone-tytul { margin-top: 22px; color: var(--przygaszony); font-weight: 600; padding: 4px 0; }
   .proj.zakonczony { opacity: .7; }
   .pusto { color: var(--przygaszony); text-align: center; padding: 26px 10px; }
@@ -683,7 +684,8 @@ function htmlRaportu() {
       h += `<div class="r-proj" data-akcja="rozwin" data-id="${pid}">
         <div class="r-proj-wiersz"><span>${otwarty ? '▾' : '▸'} ${esc(p.nazwa)}${p.zakonczony ? ' <small style="color:var(--przygaszony)">(skończony)</small>' : ''}</span><span>${zegarOkresu(ms, `data-pid="${pid}"`)}</span></div>
         <div class="r-belka"><i style="width:${(100 * ms / msFirmy).toFixed(1)}%;background:${f.kolor}"></i></div></div>`;
-      if (otwarty) h += '<div class="sesje">' + [...lista].reverse().map(htmlSesji).join('') + '</div>';
+      if (otwarty) h += '<div class="sesje">' + [...lista].reverse().map(htmlSesji).join('')
+        + `<div class="sesje-dol"><button class="p maly zwin" data-akcja="rozwin" data-id="${pid}" title="Schowaj sesje">▲ Zwiń</button></div></div>`;
     }
     h += '</div>';
   }
@@ -701,7 +703,8 @@ function htmlSesji(w) {
       </div>
       <label>Odjęte minuty (np. telefon w trakcie)<input type="number" name="odjeto" min="0" step="1" value="${w.odjeto || 0}" style="max-width:110px"></label>
       <div class="przyciski"><button class="p glowny">Zapisz</button><button class="p" type="button" data-akcja="anuluj">Anuluj</button>
-      <button class="p niebezp" type="button" data-akcja="usun-sesje" data-id="${w.id}">Usuń tę sesję</button></div>
+      <button class="p niebezp" type="button" data-akcja="usun-sesje" data-id="${w.id}">Usuń tę sesję</button>
+      <button class="p maly zwin" type="button" data-akcja="zwin-sesje" title="Schowaj edycję">▲ Zwiń</button></div>
     </form>`;
   }
   return `<div class="sesja"><span class="kiedy">${dataLadnie(s)}, ${godzina(s)}–${k ? godzina(k) : 'trwa'}${w.odjeto ? ` <span class="odjete">−${w.odjeto} min</span>` : ''}</span>
@@ -799,6 +802,7 @@ document.addEventListener('click', e => {
     case 'okres': ui.okres = id; zapamietaj('okres', id); break;
     case 'rozwin': ui.rozwiniete.has(id) ? ui.rozwiniete.delete(id) : ui.rozwiniete.add(id); ui.edycja = null; break;
     case 'edytuj-sesje': ui.edycja = id; break;
+    case 'zwin-sesje': ui.edycja = null; break;
     case 'usun-sesje': ui.edycja = null; return akcja('/api/wpis/usun', { id });
     case 'csv': return pobierzCsv();
     case 'otworz-raporty': return api('/api/otworz-raporty', {});

@@ -77,7 +77,9 @@ wybrane dni. Czasy są z jednostkami i sekundami (`1h 32m 05s`, w pliku CSV zost
 na górze. Każdą sesję można poprawić (✎) albo usunąć: pośrodku widać czas sesji, po lewej
 **Odejmij** skraca ją o wpisane minuty (od końca), po prawej **Dodaj** wydłuża; godziny od–do
 i odjęte minuty są pod linkiem **dokładne godziny…**. Pod spodem jest **notatka** — co w tej sesji zostało zrobione; widać ją potem
-pod sesją na liście i w pliku CSV (kolumna „Notatka”). Panel zamyka ✕, Esc albo ponowne
+pod sesją na liście i w pliku CSV (kolumna „Notatka”).
+W raporcie projektu przycisk **Według notatek** zbiera sesje o tej samej notatce w jedną grupę
+z sumą czasu (wielkość liter i spacje nie mają znaczenia); **Po kolei** wraca do zwykłej listy. Panel zamyka ✕, Esc albo ponowne
 kliknięcie w ikonkę. Jeśli okno jest wąskie, Czasomierz próbuje je poszerzyć; gdy się nie
 da, raport wysuwa się na całe okno.
 

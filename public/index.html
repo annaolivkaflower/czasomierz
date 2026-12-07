@@ -167,6 +167,8 @@
   .notatka-przyciski { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
   .sesja { flex-wrap: wrap; }
   .sesja-notatka { flex-basis: 100%; font-size: 12px; color: var(--przygaszony); white-space: pre-wrap; padding: 0 0 2px; }
+  .sesje-widok { display: flex; gap: 6px; margin: 0 0 8px; }
+  .sesje-widok .chip { font-size: 12px; padding: 3px 10px; }
   .sesje-dol { display: flex; justify-content: flex-end; padding-top: 6px; }
   .zakonczone-tytul { margin-top: 22px; color: var(--przygaszony); font-weight: 600; padding: 4px 0; }
   .proj.zakonczony { opacity: .7; }
@@ -236,6 +238,8 @@ const ui = {
   zmienNazwe: null,              // 'p:id' albo 'f:id'
   pokazZakonczone: false,
   okres: pamietane('okres', 'tydzien'),
+  sesjeWg: pamietane('sesjeWg', 'kolej'), // raport projektu: sesje po kolei albo wedlug notatek
+  rozwinieteNotatki: new Set(),  // grupy notatek rozwiniete w raporcie projektu
   od: '', do: '',
   rozwiniete: new Set(),         // projekty rozwiniete w raporcie
   edycja: null,                  // id edytowanej sesji
@@ -644,12 +648,16 @@ function wpisyOkresu() {
 // czas z sekundami, ktory tyka razem z zegarem na gorze (pid / fid / wid zawezaja sume)
 const zegarOkresu = (ms, atrybuty) => `<span data-zegar="okres" ${atrybuty || ''}>${czasHtml(ms)}</span>`;
 
+// te same notatki niezaleznie od wielkosci liter i spacji: "Zmiany designu" = "zmiany  designu "
+const kluczNotatki = t => (t || '').trim().replace(/\s+/g, ' ').toLowerCase();
+
 function sumaOkresu(d) {
   let ms = 0;
   for (const w of wpisyOkresu()) {
     if (d.wid && w.id !== d.wid) continue;
     if (d.pid && w.projektId !== d.pid) continue;
     if (d.fid && projekt(w.projektId).firmaId !== d.fid) continue;
+    if (d.nota !== undefined && kluczNotatki(w.notatka) !== d.nota) continue;
     ms += msWpisu(w);
   }
   return ms;
@@ -679,8 +687,11 @@ function htmlRaportu() {
   if (!wpisy.length) return h + `<div class="pusto">W tym okresie nie ma zapisanego czasu${pr ? ' dla tego projektu' : ''}.</div>` + htmlStopki(false);
 
   if (pr) {
-    return h + '<div class="r-firma"><div class="r-firma-tytul"><span>Sesje</span><span>' + wpisy.length + '</span></div><div class="sesje" style="margin:0">'
-      + [...wpisy].reverse().map(htmlSesji).join('') + '</div></div>' + htmlStopki(true);
+    const wg = ui.sesjeWg === 'notatki';
+    h += `<div class="r-firma"><div class="r-firma-tytul"><span>Sesje</span><span>${wpisy.length}</span></div>
+      <div class="sesje-widok"><button class="chip ${wg ? '' : 'wybrany'}" data-akcja="sesje-wg" data-id="kolej">Po kolei</button><button class="chip ${wg ? 'wybrany' : ''}" data-akcja="sesje-wg" data-id="notatki">Według notatek</button></div>`;
+    h += wg ? htmlWgNotatek(pr, wpisy, razem) : '<div class="sesje" style="margin:0">' + [...wpisy].reverse().map(w => htmlSesji(w)).join('') + '</div>';
+    return h + '</div>' + htmlStopki(true);
   }
 
   const drzewo = new Map(); // firma -> projekt -> wpisy
@@ -703,7 +714,7 @@ function htmlRaportu() {
       h += `<div class="r-proj" data-akcja="rozwin" data-id="${pid}">
         <div class="r-proj-wiersz"><span>${otwarty ? '▾' : '▸'} ${esc(p.nazwa)}${p.zakonczony ? ' <small style="color:var(--przygaszony)">(skończony)</small>' : ''}</span><span>${zegarOkresu(ms, `data-pid="${pid}"`)}</span></div>
         <div class="r-belka"><i style="width:${(100 * ms / msFirmy).toFixed(1)}%;background:${f.kolor}"></i></div></div>`;
-      if (otwarty) h += '<div class="sesje">' + [...lista].reverse().map(htmlSesji).join('')
+      if (otwarty) h += '<div class="sesje">' + [...lista].reverse().map(w => htmlSesji(w)).join('')
         + `<div class="sesje-dol"><button class="p maly zwin" data-akcja="rozwin" data-id="${pid}" title="Schowaj sesje">▲ Zwiń</button></div></div>`;
     }
     h += '</div>';
@@ -711,11 +722,33 @@ function htmlRaportu() {
   return h + htmlStopki(true);
 }
 
-function htmlSesji(w) {
+// sesje projektu zebrane wedlug notatki: suma czasu kazdej grupy, najwieksze na gorze, "bez notatki" na koncu
+function htmlWgNotatek(pr, wpisy, razem) {
+  const grupy = new Map();
+  for (const w of [...wpisy].reverse()) {
+    const k = kluczNotatki(w.notatka);
+    if (!grupy.has(k)) grupy.set(k, { nazwa: (w.notatka || '').trim(), lista: [] });
+    grupy.get(k).lista.push(w);
+  }
+  const kolor = firma(pr.firmaId).kolor;
+  const lista = [...grupy].map(([k, g]) => [k, g, g.lista.reduce((s, w) => s + msWpisu(w), 0)])
+    .sort((a, b) => (a[0] === '') - (b[0] === '') || b[2] - a[2]);
+  return lista.map(([k, g, ms]) => {
+    const otwarta = ui.rozwinieteNotatki.has(k);
+    const ile = g.lista.length;
+    return `<div class="r-proj" data-akcja="rozwin-notatke" data-id="${esc(k)}">
+        <div class="r-proj-wiersz"><span>${otwarta ? '▾' : '▸'} ${k ? esc(g.nazwa) : '<i style="color:var(--przygaszony)">bez notatki</i>'} <small style="color:var(--przygaszony)">· ${ile} ${ile === 1 ? 'sesja' : ile < 5 ? 'sesje' : 'sesji'}</small></span>
+        <span>${zegarOkresu(ms, `data-pid="${pr.id}" data-nota="${esc(k)}"`)}</span></div>
+        <div class="r-belka"><i style="width:${(100 * ms / (razem || 1)).toFixed(1)}%;background:${kolor}"></i></div></div>`
+      + (otwarta ? '<div class="sesje">' + g.lista.map(w => htmlSesji(w, true)).join('') + '</div>' : '');
+  }).join('');
+}
+
+function htmlSesji(w, bezNotatki) {
   const s = new Date(w.start), k = w.koniec ? new Date(w.koniec) : null;
   if (ui.edycja === w.id) return htmlZegaraSesji(w) + htmlNotatki(w) + (ui.dokladneSesji ? htmlDokladnejSesji(w) : '');
   return `<div class="sesja"><span class="kiedy">${dataLadnie(s)}, ${godzina(s)}–${k ? godzina(k) : 'trwa'}${w.odjeto ? ` <span class="odjete">−${w.odjeto} min</span>` : ''}</span>
-    <span class="ile">${zegarOkresu(msWpisu(w), `data-wid="${w.id}"`)}</span><button data-akcja="edytuj-sesje" data-id="${w.id}" title="Popraw albo dopisz notatkę">✎</button>${w.notatka ? `<div class="sesja-notatka">${esc(w.notatka)}</div>` : ''}</div>`;
+    <span class="ile">${zegarOkresu(msWpisu(w), `data-wid="${w.id}"`)}</span><button data-akcja="edytuj-sesje" data-id="${w.id}" title="Popraw albo dopisz notatkę">✎</button>${w.notatka && !bezNotatki ? `<div class="sesja-notatka">${esc(w.notatka)}</div>` : ''}</div>`;
 }
 
 // edycja sesji: odejmij / dodaj minuty, w srodku czas trwania sesji
@@ -881,6 +914,8 @@ document.addEventListener('click', e => {
     }
     case 'pokaz-zakonczone': ui.pokazZakonczone = !ui.pokazZakonczone; break;
     case 'okres': ui.okres = id; zapamietaj('okres', id); break;
+    case 'sesje-wg': ui.sesjeWg = id; zapamietaj('sesjeWg', id); ui.edycja = null; break;
+    case 'rozwin-notatke': ui.rozwinieteNotatki.has(id) ? ui.rozwinieteNotatki.delete(id) : ui.rozwinieteNotatki.add(id); ui.edycja = null; break;
     case 'rozwin': ui.rozwiniete.has(id) ? ui.rozwiniete.delete(id) : ui.rozwiniete.add(id); ui.edycja = null; break;
     case 'edytuj-sesje': ui.edycja = id; ui.dokladneSesji = false; break;
     case 'dokladne-sesji': ui.dokladneSesji = !ui.dokladneSesji; break;

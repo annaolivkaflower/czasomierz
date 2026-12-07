@@ -153,6 +153,12 @@
   .proj.aktywny .graj { background: var(--stop); color: var(--na-akcencie); }
   .opcje { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 10px 10px; }
   .opcje .zwin, .przyciski .zwin { margin-left: auto; }
+  .sesja-zegar { margin: 6px 0 8px; padding: 8px; }
+  .sesja-zegar .cz-rzad { gap: 4px; }
+  .sesja-zegar .cz-strona input { width: 40px; }
+  .sesja-zegar .cz-baton { padding: 5px 6px; }
+  .sesja-zegar .cz-zegar b { font-size: 20px; }
+  .cz-dol-prawa { display: flex; align-items: center; gap: 8px; }
   .sesje-dol { display: flex; justify-content: flex-end; padding-top: 6px; }
   .zakonczone-tytul { margin-top: 22px; color: var(--przygaszony); font-weight: 600; padding: 4px 0; }
   .proj.zakonczony { opacity: .7; }
@@ -217,7 +223,8 @@ const ui = {
   nowy: false,                   // otwarty formularz nowego projektu
   menu: null,                    // id projektu z rozwinietymi opcjami
   wybrany: null,                 // projekt klikniety na liscie - dla niego jest zegar na gorze
-  dokladne: false,               // pod zegarem otwarte pola "dokladne godziny"
+  dokladne: false,
+  dokladneSesji: false,          // w edycji sesji otwarte pola dzien / od / do               // pod zegarem otwarte pola "dokladne godziny"
   zmienNazwe: null,              // 'p:id' albo 'f:id'
   pokazZakonczone: false,
   okres: pamietane('okres', 'tydzien'),
@@ -694,21 +701,74 @@ function htmlRaportu() {
 
 function htmlSesji(w) {
   const s = new Date(w.start), k = w.koniec ? new Date(w.koniec) : null;
-  if (ui.edycja === w.id) {
-    return `<form class="formularz" data-formularz="sesja" data-id="${w.id}">
+  if (ui.edycja === w.id) return htmlZegaraSesji(w) + (ui.dokladneSesji ? htmlDokladnejSesji(w) : '');
+  return `<div class="sesja"><span class="kiedy">${dataLadnie(s)}, ${godzina(s)}–${k ? godzina(k) : 'trwa'}${w.odjeto ? ` <span class="odjete">−${w.odjeto} min</span>` : ''}</span>
+    <span class="ile">${zegarOkresu(msWpisu(w), `data-wid="${w.id}"`)}</span><button data-akcja="edytuj-sesje" data-id="${w.id}" title="Popraw">✎</button></div>`;
+}
+
+// edycja sesji: odejmij / dodaj minuty, w srodku czas trwania sesji
+function htmlZegaraSesji(w) {
+  const s = new Date(w.start), k = w.koniec ? new Date(w.koniec) : null;
+  return `<form class="czas-zegar sesja-zegar" data-formularz="sesja-czas" data-id="${w.id}">
+    <div class="cz-dla">sesja <b>${dataLadnie(s)}, ${godzina(s)}–${k ? godzina(k) : 'trwa'}</b>${w.odjeto ? ` <span class="odjete">−${w.odjeto} min</span>` : ''}
+      <button type="button" class="zamknij" data-akcja="zwin-sesje" title="Zwiń (Esc)">✕</button></div>
+    <div class="cz-rzad">
+      <div class="cz-strona minus">Odejmij minuty
+        <span class="cz-pole"><button class="cz-baton" value="minus" title="Skróć sesję o wpisane minuty"><i class="znak-minus">−</i> Odejmij</button><input type="number" name="minus" min="1" max="1440" step="1" placeholder="0" data-fokus> min</span>
+      </div>
+      <div class="cz-zegar"><small>Czas sesji</small><b>${zegarOkresu(msWpisu(w), `data-wid="${w.id}"`)}</b></div>
+      <div class="cz-strona plus">Dodaj minuty
+        <span class="cz-pole"><input type="number" name="plus" min="1" max="1440" step="1" placeholder="0"> min<button class="cz-baton" value="plus" title="Wydłuż sesję o wpisane minuty"><i class="znak-plus">+</i> Dodaj</button></span>
+      </div>
+    </div>
+    <div class="cz-podglad" data-podglad>Wpisz liczbę minut — pokażę nowe godziny sesji.</div>
+    <div class="cz-dol"><button class="p maly niebezp" type="button" data-akcja="usun-sesje" data-id="${w.id}">Usuń tę sesję</button>
+      <span class="cz-dol-prawa"><button type="button" class="link" data-akcja="dokladne-sesji">${ui.dokladneSesji ? 'schowaj dokładne godziny' : 'dokładne godziny…'}</button>
+      <button class="p maly zwin" type="button" data-akcja="zwin-sesje" title="Schowaj edycję">▲ Zwiń</button></span></div>
+  </form>`;
+}
+
+// odejmowanie skraca sesje od konca, dodawanie wydluza ja na koncu (nie dalej niz do teraz);
+// sesja, ktora jeszcze trwa, zmienia sie od poczatku
+function zmianaSesji(w, strona, minuty) {
+  const x = minuty * 60000, ms = msWpisu(w), t = teraz();
+  let start = new Date(w.start).getTime(), koniec = w.koniec ? new Date(w.koniec).getTime() : null;
+  if (strona === 'minus') {
+    if (ms - x < 10000) return { blad: `Sesja trwa ${hmmss(ms)} — nie da się odjąć ${minuty} min. Jeśli jest zbędna, usuń ją.` };
+    if (koniec) koniec -= x; else start += x;
+  } else if (koniec) {
+    koniec += x;
+    if (koniec > t) { start -= koniec - t; koniec = t; }
+  } else start -= x;
+  return { start, koniec, ms: Math.max(0, (koniec || t) - start - (w.odjeto || 0) * 60000) };
+}
+
+function podgladSesji(form) {
+  const el = form.querySelector('[data-podglad]');
+  const w = S.wpisy.find(x => x.id === form.dataset.id);
+  const strona = form.elements.minus.value ? 'minus' : form.elements.plus.value ? 'plus' : '';
+  const minuty = Number(strona ? form.elements[strona].value : 0);
+  if (!w || !strona || !Number.isInteger(minuty) || minuty < 1) { el.innerHTML = 'Wpisz liczbę minut — pokażę nowe godziny sesji.'; return; }
+  const z = zmianaSesji(w, strona, minuty);
+  if (z.blad) { el.innerHTML = `<span class="uwaga">${z.blad}</span>`; return; }
+  const inne = S.wpisy.filter(x => x !== w && nakladanie(z.start, z.koniec || teraz(), y => y === x) > 0).map(x => projekt(x.projektId)).filter(Boolean);
+  const nazwy = [...new Set(inne.map(x => '„' + esc(x.nazwa) + '”'))].join(', ');
+  el.innerHTML = `Będzie <b>${godzina(new Date(z.start))}–${z.koniec ? godzina(new Date(z.koniec)) : 'trwa'}</b>, czas sesji <b>${hmmss(z.ms)}</b>`
+    + (nazwy ? ` · <span class="uwaga">nachodzi na sesję: ${nazwy}</span>` : '');
+}
+
+// dokladne godziny sesji (dzien, od, do, odjete minuty) - pod zegarem, po kliknieciu w link
+function htmlDokladnejSesji(w) {
+  const s = new Date(w.start), k = w.koniec ? new Date(w.koniec) : null;
+  return `<form class="formularz czas-dokladnie" data-formularz="sesja" data-id="${w.id}">
       <div class="rzad3">
         <label>Dzień<input type="date" name="dzien" value="${dzienIso(s)}"></label>
         <label>Od<input type="time" name="od" value="${godzina(s)}" required></label>
         <label>Do${k ? `<input type="time" name="do" value="${godzina(k)}" required>` : '<input value="trwa" disabled>'}</label>
       </div>
       <label>Odjęte minuty (np. telefon w trakcie)<input type="number" name="odjeto" min="0" step="1" value="${w.odjeto || 0}" style="max-width:110px"></label>
-      <div class="przyciski"><button class="p glowny">Zapisz</button><button class="p" type="button" data-akcja="anuluj">Anuluj</button>
-      <button class="p niebezp" type="button" data-akcja="usun-sesje" data-id="${w.id}">Usuń tę sesję</button>
-      <button class="p maly zwin" type="button" data-akcja="zwin-sesje" title="Schowaj edycję">▲ Zwiń</button></div>
+      <div class="przyciski"><button class="p glowny">Zapisz</button><button class="p" type="button" data-akcja="dokladne-sesji">Anuluj</button></div>
     </form>`;
-  }
-  return `<div class="sesja"><span class="kiedy">${dataLadnie(s)}, ${godzina(s)}–${k ? godzina(k) : 'trwa'}${w.odjeto ? ` <span class="odjete">−${w.odjeto} min</span>` : ''}</span>
-    <span class="ile">${zegarOkresu(msWpisu(w), `data-wid="${w.id}"`)}</span><button data-akcja="edytuj-sesje" data-id="${w.id}" title="Popraw">✎</button></div>`;
 }
 
 function htmlStopki(saDane) {
@@ -801,7 +861,8 @@ document.addEventListener('click', e => {
     case 'pokaz-zakonczone': ui.pokazZakonczone = !ui.pokazZakonczone; break;
     case 'okres': ui.okres = id; zapamietaj('okres', id); break;
     case 'rozwin': ui.rozwiniete.has(id) ? ui.rozwiniete.delete(id) : ui.rozwiniete.add(id); ui.edycja = null; break;
-    case 'edytuj-sesje': ui.edycja = id; break;
+    case 'edytuj-sesje': ui.edycja = id; ui.dokladneSesji = false; break;
+    case 'dokladne-sesji': ui.dokladneSesji = !ui.dokladneSesji; break;
     case 'zwin-sesje': ui.edycja = null; break;
     case 'usun-sesje': ui.edycja = null; return akcja('/api/wpis/usun', { id });
     case 'csv': return pobierzCsv();
@@ -845,10 +906,10 @@ function zamknijRaport() {
 
 document.addEventListener('input', e => {
   const f = e.target.form;
-  if (!f || f.dataset.formularz !== 'czas') return;
+  if (!f || (f.dataset.formularz !== 'czas' && f.dataset.formularz !== 'sesja-czas')) return;
   const druga = e.target.name === 'minus' ? 'plus' : e.target.name === 'plus' ? 'minus' : null;
   if (druga && e.target.value) f.elements[druga].value = '';
-  podgladCzasu(f);
+  f.dataset.formularz === 'czas' ? podgladCzasu(f) : podgladSesji(f);
 });
 
 document.addEventListener('change', e => {
@@ -890,6 +951,14 @@ document.addEventListener('click', e => {
   if (b && b.form && e.detail > 0) b.form.dataset.klik = b.value; // detail 0 = Enter w polu, nie mysz
 }, true);
 
+// klikniety baton decyduje sam; Enter w polu liczy sie dla tej strony, w ktorej sie pisze
+function stronaZegara(f, przycisk) {
+  const fokus = document.activeElement && document.activeElement.name;
+  const strona = f.dataset.klik || (fokus === 'minus' || fokus === 'plus' ? fokus : przycisk && przycisk.value);
+  delete f.dataset.klik;
+  return strona;
+}
+
 document.addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target, d = Object.fromEntries(new FormData(f));
@@ -909,11 +978,17 @@ document.addEventListener('submit', async e => {
     if (koniec && d.do <= d.od) koniec = new Date(new Date(koniec).getTime() + 864e5).toISOString();
     ok = await api('/api/wpis/zmien', { id: f.dataset.id, start: naDzien(d.dzien, d.od), koniec, odjeto: Number(d.odjeto || 0) });
     if (ok) ui.edycja = null;
+  } else if (f.dataset.formularz === 'sesja-czas') {
+    const strona = stronaZegara(f, przycisk);
+    const minuty = Number(d[strona]);
+    if (!minuty) { pokazBlad('Wpisz liczbę minut po stronie „' + (strona === 'plus' ? 'Dodaj' : 'Odejmij') + '”.'); return; }
+    const w = S.wpisy.find(x => x.id === f.dataset.id);
+    const z = w && zmianaSesji(w, strona, minuty);
+    if (!z || z.blad) { pokazBlad(z ? z.blad : 'Nie ma już tej sesji.'); return; }
+    ok = await api('/api/wpis/zmien', { id: w.id, start: new Date(z.start).toISOString(), koniec: z.koniec ? new Date(z.koniec).toISOString() : null });
+    if (ok) ui.edycja = null;
   } else if (f.dataset.formularz === 'czas') {
-    // klikniety baton decyduje sam; Enter w polu liczy sie dla tej strony, w ktorej sie pisze
-    const fokus = document.activeElement && document.activeElement.name;
-    const strona = f.dataset.klik || (fokus === 'minus' || fokus === 'plus' ? fokus : przycisk && przycisk.value);
-    delete f.dataset.klik;
+    const strona = stronaZegara(f, przycisk);
     const minuty = Number(d[strona]);
     if (!minuty) { pokazBlad('Wpisz liczbę minut po stronie „' + (strona === 'plus' ? 'Dodaj' : 'Odejmij') + '”.'); return; }
     ok = await api('/api/czas', { projektId: f.dataset.id, minuty, kierunek: strona === 'plus' ? 'dopisz' : 'odejmij' });

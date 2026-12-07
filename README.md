@@ -74,7 +74,9 @@ Raport otwiera się w panelu **po prawej stronie okna**, obok listy projektów:
 
 Okres do wyboru: dziś, ten tydzień, ten miesiąc, poprzedni miesiąc, ten rok, wszystko albo
 wybrane dni. Czasy są z sekundami (`1:32:05`) i przy trwającej sesji tykają razem z zegarem
-na górze. Każdą sesję można poprawić (✎) albo usunąć. Panel zamyka ✕, Esc albo ponowne
+na górze. Każdą sesję można poprawić (✎) albo usunąć: pośrodku widać czas sesji, po lewej
+**Odejmij** skraca ją o wpisane minuty (od końca), po prawej **Dodaj** wydłuża; godziny od–do
+i odjęte minuty są pod linkiem **dokładne godziny…**. Panel zamyka ✕, Esc albo ponowne
 kliknięcie w ikonkę. Jeśli okno jest wąskie, Czasomierz próbuje je poszerzyć; gdy się nie
 da, raport wysuwa się na całe okno.
 

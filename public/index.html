@@ -52,6 +52,8 @@
   .cz-baton .znak-minus { color: #8fe08a; }
   .cz-baton .znak-plus { color: #ff7f6e; }
   .cz-zegar { text-align: center; }
+  .jedn { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .jedn i { font-style: normal; font-size: max(.55em, 11px); font-weight: 400; opacity: .7; margin-left: .08em; }
   .cz-zegar b { display: block; font-size: 24px; font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1.1; }
   .cz-zegar small { color: var(--przygaszony); font-size: 11px; }
   .cz-podglad { font-size: 12px; color: var(--przygaszony); text-align: center; min-height: 1.4em; }
@@ -155,9 +157,9 @@
   .opcje .zwin, .przyciski .zwin { margin-left: auto; }
   .sesja-zegar { margin: 6px 0 8px; padding: 8px; }
   .sesja-zegar .cz-rzad { gap: 4px; }
-  .sesja-zegar .cz-strona input { width: 40px; }
+  .sesja-zegar .cz-strona input { width: 36px; }
   .sesja-zegar .cz-baton { padding: 5px 6px; }
-  .sesja-zegar .cz-zegar b { font-size: 20px; }
+  .sesja-zegar .cz-zegar b { font-size: 17px; }
   .cz-dol-prawa { display: flex; align-items: center; gap: 8px; }
   .sesje-dol { display: flex; justify-content: flex-end; padding-top: 6px; }
   .zakonczone-tytul { margin-top: 22px; color: var(--przygaszony); font-weight: 600; padding: 4px 0; }
@@ -269,6 +271,10 @@ const dwa = n => String(n).padStart(2, '0');
 // "odjeto" to minuty odjete recznie przyciskiem -5 min (np. telefon w trakcie pracy)
 const msWpisu = w => Math.max(0, (w.koniec ? new Date(w.koniec) : teraz()) - new Date(w.start) - (w.odjeto || 0) * 60000);
 const hmm = ms => { const m = Math.floor(ms / 60000); return Math.floor(m / 60) + ':' + dwa(m % 60); };
+// czas trwania z jednostkami: "1h 23m 05s" (tekst) albo z malymi literami jednostek (html)
+const czesci = (ms, sek) => { const t = Math.floor(ms / 1000); const c = [[Math.floor(t / 3600), 'h'], [dwa(Math.floor(t / 60) % 60), 'm']]; if (sek) c.push([dwa(t % 60), 's']); return c; };
+const czasTekst = (ms, sek = true) => czesci(ms, sek).map(([n, j]) => n + j).join(' ');
+const czasHtml = (ms, sek = true) => '<span class="jedn">' + czesci(ms, sek).map(([n, j]) => n + '<i>' + j + '</i>').join(' ') + '</span>';
 const hmmss = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 3600) + ':' + dwa(Math.floor(s / 60) % 60) + ':' + dwa(s % 60); };
 const godzina = d => dwa(d.getHours()) + ':' + dwa(d.getMinutes());
 const dzienIso = d => d.getFullYear() + '-' + dwa(d.getMonth() + 1) + '-' + dwa(d.getDate());
@@ -347,7 +353,7 @@ function rysujTeraz() {
         ${p ? `<button class="t-przycisk wznow" data-akcja="start" data-id="${p.id}" title="Wróć do: ${esc(p.nazwa)}">▶ ${esc(p.nazwa)}</button>` : ''}
       </div>
       <div class="t-info">dziś razem <span data-zegar="dzis"></span> · ▶ zaczyna liczyć · kliknij projekt, by dopisać lub odjąć czas</div>
-      ${dzisiejsza ? `<div class="t-info">ostatnio: ${esc(projekt(dzisiejsza.projektId).nazwa)}, ${godzina(new Date(dzisiejsza.start))}–${godzina(new Date(dzisiejsza.koniec))} (${hmm(msWpisu(dzisiejsza))})${htmlOdjetych(dzisiejsza)}</div>` : ''}
+      ${dzisiejsza ? `<div class="t-info">ostatnio: ${esc(projekt(dzisiejsza.projektId).nazwa)}, ${godzina(new Date(dzisiejsza.start))}–${godzina(new Date(dzisiejsza.koniec))} (${czasHtml(msWpisu(dzisiejsza), false)})${htmlOdjetych(dzisiejsza)}</div>` : ''}
       ${htmlGornegoZegara()}`;
   }
 }
@@ -420,14 +426,14 @@ function podgladCzasu(form) {
   const tego = nakladanie(od, doK, w => w.projektId === pid);
   if (kierunek === 'minus') {
     el.innerHTML = tego
-      ? `Odejmie <b>${hmmss(tego)}</b> — czas ${zakres}`
+      ? `Odejmie <b>${czasHtml(tego)}</b> — czas ${zakres}`
       : `<span class="uwaga">W tym czasie (${zakres}) projekt nie był liczony — nie ma czego odjąć.</span>`;
   } else {
     const dopisze = minuty * 60000 - tego;
     const inne = S.wpisy.filter(w => w.projektId !== pid && nakladanie(od, doK, x => x === w) > 0).map(w => projekt(w.projektId)).filter(Boolean);
     const nazwy = [...new Set(inne.map(x => '„' + esc(x.nazwa) + '”'))].join(', ');
     el.innerHTML = dopisze > 999
-      ? `Dopisze <b>${hmmss(dopisze)}</b> — czas ${zakres}${nazwy ? ` · <span class="uwaga">w tym czasie liczył się też ${nazwy}</span>` : ''}`
+      ? `Dopisze <b>${czasHtml(dopisze)}</b> — czas ${zakres}${nazwy ? ` · <span class="uwaga">w tym czasie liczył się też ${nazwy}</span>` : ''}`
       : `<span class="uwaga">Ten czas (${zakres}) jest już policzony dla tego projektu.</span>`;
   }
 }
@@ -445,7 +451,7 @@ function rysujLuke() {
   const p = projekt(w.projektId) || { nazwa: '?' };
   const dzienInny = dzienIso(od) !== dzienIso(doKiedy) ? ' (' + dataLadnie(od) + ')' : '';
   el.innerHTML = `<div class="baner">
-    <p><b>Komputer był uśpiony albo wyłączony</b> od ${godzina(od)}${dzienInny} do ${godzina(doKiedy)} (${hmm(doKiedy - od)}),
+    <p><b>Komputer był uśpiony albo wyłączony</b> od ${godzina(od)}${dzienInny} do ${godzina(doKiedy)} (${czasHtml(doKiedy - od, false)}),
     a licznik projektu <b>${esc(p.nazwa)}</b> był włączony. Co z tym czasem?</p>
     <div class="przyciski">
       <button class="p glowny" data-akcja="luka" data-decyzja="odlicz">Odlicz przerwę i licz dalej</button>
@@ -485,7 +491,7 @@ function htmlProjektow() {
     } else {
       h += `<span>${esc(f.nazwa)}</span><button data-akcja="zmien-nazwe" data-id="f:${f.id}" title="Zmień nazwę firmy">✎</button>`;
     }
-    h += `<span class="suma">dziś ${hmm(sumaDzis)}</span></div>`;
+    h += `<span class="suma">dziś ${czasHtml(sumaDzis, false)}</span></div>`;
     if (ui.kolor === f.id) {
       h += `<div class="paleta-ramka"><div class="opis">Kolor firmy ${esc(f.nazwa)} — kliknij gotowy albo wybierz dowolny w kółku z tęczą</div>${htmlPalety(f.kolor, f.id)}</div>`;
     }
@@ -505,7 +511,7 @@ function htmlProjektow() {
       for (const p of zakonczone) {
         const f = firma(p.firmaId);
         h += `<div class="proj zakonczony"><span class="pasek" style="background:${f.kolor}"></span>
-          <div class="tresc"><div class="nazwa">${esc(p.nazwa)}</div><div class="czasy">${esc(f.nazwa)} · razem ${hmm(sumaProjektu(p.id))}</div></div>
+          <div class="tresc"><div class="nazwa">${esc(p.nazwa)}</div><div class="czasy">${esc(f.nazwa)} · razem ${czasHtml(sumaProjektu(p.id), false)}</div></div>
           ${przyciskRaportu(p)}
           <button class="p maly" data-akcja="przywroc" data-id="${p.id}">Przywróć</button>
           <button class="p maly niebezp" data-akcja="usun-projekt" data-id="${p.id}">Usuń</button></div>`;
@@ -527,7 +533,7 @@ function htmlProjektu(p, f, w, dzis) {
   } else {
     h += `<div class="nazwa">${esc(p.nazwa)}</div>`;
   }
-  h += `<div class="czasy">dziś <span data-zegar="p-dzis" data-id="${p.id}">${hmm(sumaProjektu(p.id, dzis))}</span> · razem <span data-zegar="p-razem" data-id="${p.id}">${hmm(sumaProjektu(p.id))}</span></div>
+  h += `<div class="czasy">dziś <span data-zegar="p-dzis" data-id="${p.id}">${czasHtml(sumaProjektu(p.id, dzis), false)}</span> · razem <span data-zegar="p-razem" data-id="${p.id}">${czasHtml(sumaProjektu(p.id), false)}</span></div>
     </div>
     ${przyciskRaportu(p)}
     <button class="menu" data-akcja="menu" data-id="${p.id}" title="Więcej">⋯</button>
@@ -630,7 +636,7 @@ function wpisyOkresu() {
 }
 
 // czas z sekundami, ktory tyka razem z zegarem na gorze (pid / fid / wid zawezaja sume)
-const zegarOkresu = (ms, atrybuty) => `<span data-zegar="okres" ${atrybuty || ''}>${hmmss(ms)}</span>`;
+const zegarOkresu = (ms, atrybuty) => `<span data-zegar="okres" ${atrybuty || ''}>${czasHtml(ms)}</span>`;
 
 function sumaOkresu(d) {
   let ms = 0;
@@ -734,7 +740,7 @@ function zmianaSesji(w, strona, minuty) {
   const x = minuty * 60000, ms = msWpisu(w), t = teraz();
   let start = new Date(w.start).getTime(), koniec = w.koniec ? new Date(w.koniec).getTime() : null;
   if (strona === 'minus') {
-    if (ms - x < 10000) return { blad: `Sesja trwa ${hmmss(ms)} — nie da się odjąć ${minuty} min. Jeśli jest zbędna, usuń ją.` };
+    if (ms - x < 10000) return { blad: `Sesja trwa ${czasTekst(ms)} — nie da się odjąć ${minuty} min. Jeśli jest zbędna, usuń ją.` };
     if (koniec) koniec -= x; else start += x;
   } else if (koniec) {
     koniec += x;
@@ -753,7 +759,7 @@ function podgladSesji(form) {
   if (z.blad) { el.innerHTML = `<span class="uwaga">${z.blad}</span>`; return; }
   const inne = S.wpisy.filter(x => x !== w && nakladanie(z.start, z.koniec || teraz(), y => y === x) > 0).map(x => projekt(x.projektId)).filter(Boolean);
   const nazwy = [...new Set(inne.map(x => '„' + esc(x.nazwa) + '”'))].join(', ');
-  el.innerHTML = `Będzie <b>${godzina(new Date(z.start))}–${z.koniec ? godzina(new Date(z.koniec)) : 'trwa'}</b>, czas sesji <b>${hmmss(z.ms)}</b>`
+  el.innerHTML = `Będzie <b>${godzina(new Date(z.start))}–${z.koniec ? godzina(new Date(z.koniec)) : 'trwa'}</b>, czas sesji <b>${czasHtml(z.ms)}</b>`
     + (nazwy ? ` · <span class="uwaga">nachodzi na sesję: ${nazwy}</span>` : '');
 }
 
@@ -806,19 +812,19 @@ function tykaj() {
   const dzisRazem = S.wpisy.filter(x => new Date(x.start) >= dzis).reduce((s, x) => s + msWpisu(x), 0);
   for (const el of document.querySelectorAll('[data-zegar]')) {
     switch (el.dataset.zegar) {
-      case 'sesja': el.textContent = w ? hmmss(msWpisu(w)) : ''; break;
-      case 'projekt-dzis': el.textContent = w ? hmm(sumaProjektu(w.projektId, dzis)) : ''; break;
-      case 'dzis': el.textContent = hmm(dzisRazem); break;
-      case 'p-dzis': if (w && el.dataset.id === w.projektId) el.textContent = hmm(sumaProjektu(w.projektId, dzis)); break;
-      case 'p-razem': if (w && el.dataset.id === w.projektId) el.textContent = hmm(sumaProjektu(w.projektId)); break;
-      case 'okres': if (w) el.textContent = hmmss(sumaOkresu(el.dataset)); break;
+      case 'sesja': el.innerHTML = w ? czasHtml(msWpisu(w)) : ''; break;
+      case 'projekt-dzis': el.innerHTML = w ? czasHtml(sumaProjektu(w.projektId, dzis), false) : ''; break;
+      case 'dzis': el.innerHTML = czasHtml(dzisRazem, false); break;
+      case 'p-dzis': if (w && el.dataset.id === w.projektId) el.innerHTML = czasHtml(sumaProjektu(w.projektId, dzis), false); break;
+      case 'p-razem': if (w && el.dataset.id === w.projektId) el.innerHTML = czasHtml(sumaProjektu(w.projektId), false); break;
+      case 'okres': if (w) el.innerHTML = czasHtml(sumaOkresu(el.dataset)); break;
       case 'teraz': el.textContent = godzinaSek(new Date(teraz())); break;
     }
   }
   document.querySelectorAll('form[data-formularz="czas"]').forEach(podgladCzasu);
   // tytul okna widac po najechaniu na ikone na pasku zadan
   const p = w && projekt(w.projektId);
-  document.title = p ? hmm(msWpisu(w)) + ' · ' + p.nazwa + ' — Czasomierz' : 'Przerwa — Czasomierz';
+  document.title = p ? czasTekst(msWpisu(w), false) + ' · ' + p.nazwa + ' — Czasomierz' : 'Przerwa — Czasomierz';
   if (navigator.setAppBadge) (w ? navigator.setAppBadge() : navigator.clearAppBadge()).catch(() => {});
 }
 
@@ -855,7 +861,7 @@ document.addEventListener('click', e => {
     case 'przywroc': return akcja('/api/projekt/zmien', { id, zakonczony: false });
     case 'usun-projekt': {
       const p = projekt(id);
-      if (!confirm(`Usunąć projekt „${p.nazwa}” razem z całym zapisanym czasem (${hmm(sumaProjektu(id))})? Tego nie da się cofnąć.`)) return;
+      if (!confirm(`Usunąć projekt „${p.nazwa}” razem z całym zapisanym czasem (${czasTekst(sumaProjektu(id), false)})? Tego nie da się cofnąć.`)) return;
       return akcja('/api/projekt/usun', { id });
     }
     case 'pokaz-zakonczone': ui.pokazZakonczone = !ui.pokazZakonczone; break;

@@ -175,6 +175,8 @@
   .gwiazdka:hover { opacity: 1; }
   .gwiazdka.tak { color: #c08a2e; opacity: 1; }
   .chip-wybrane { font-weight: 600; }
+  .wybrane-pasek { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--przygaszony); margin: -4px 0 10px; }
+  .wybrane-pasek .link { white-space: nowrap; }
   .nowe-dwa { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .nowe-dwa .nowy { padding: 11px 6px; }
   .dodaj-wybrane { background: var(--karta); border: 1px solid var(--linia); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; }
@@ -261,7 +263,8 @@ const ui = {
   okres: pamietane('okres', 'tydzien'),
   sesjeWg: pamietane('sesjeWg', 'kolej'), // raport projektu: sesje po kolei albo wedlug notatek
   rozwinieteNotatki: new Set(),
-  dodajWybrane: false,           // w widoku "Wybrane" otwarta lista projektow do dodania  // grupy notatek rozwiniete w raporcie projektu
+  dodajWybrane: false,
+  wyczyszczone: null,            // projekty zdjete z wybranych - do "Cofnij"           // w widoku "Wybrane" otwarta lista projektow do dodania  // grupy notatek rozwiniete w raporcie projektu
   od: '', do: '',
   rozwiniete: new Set(),         // projekty rozwiniete w raporcie
   edycja: null,                  // id edytowanej sesji
@@ -512,6 +515,11 @@ function htmlProjektow() {
     h += '</div>';
   }
 
+  if (tylkoWybrane && (ileWybranych || ui.wyczyszczone)) {
+    h += ui.wyczyszczone && !ileWybranych
+      ? `<div class="wybrane-pasek">Wybrane wyczyszczone — projekty i ich czas zostały w swoich firmach.<button class="link" data-akcja="cofnij-wyczysc">Cofnij</button></div>`
+      : `<div class="wybrane-pasek">Projekty i czas zostają w swoich firmach — tu jest tylko skrót do nich.<button class="link" data-akcja="wyczysc-wybrane" title="Zdejmij gwiazdki ze wszystkich wybranych">Wyczyść wybrane</button></div>`;
+  }
   if (tylkoWybrane && ui.dodajWybrane) h += htmlDodawaniaWybranych();
   else if (ui.nowy) h += htmlNowegoProjektu();
   else if (tylkoWybrane) h += `<div class="nowe-dwa"><button class="nowy" data-akcja="dodaj-wybrane">☆ Dodaj istniejące projekty</button><button class="nowy" data-akcja="nowy">+ Nowy projekt</button></div>`;
@@ -580,6 +588,23 @@ function htmlDodawaniaWybranych() {
   }
   if (!jakies) h += '<div class="dw-pusto">Wszystkie trwające projekty są już w wybranych.</div>';
   return h + '<div class="dw-dol"><button class="p glowny maly" data-akcja="dodaj-wybrane">Gotowe</button></div></div>';
+}
+
+// "Wyczysc wybrane" zdejmuje tylko gwiazdki - projekty, ich czas i firmy zostaja bez zmian
+async function wyczyscWybrane() {
+  const ids = S.projekty.filter(p => p.wybrany).map(p => p.id);
+  for (const id of ids) if (!(await api('/api/projekt/zmien', { id, wybrany: false }))) break;
+  ui.wyczyszczone = ids;
+  ui.dodajWybrane = true; // od razu lista, z ktorej mozna wybrac inne
+  rysuj();
+}
+
+async function przywrocWybrane() {
+  const ids = ui.wyczyszczone || [];
+  for (const id of ids) if (projekt(id) && !(await api('/api/projekt/zmien', { id, wybrany: true }))) break;
+  ui.wyczyszczone = null;
+  ui.dodajWybrane = false;
+  rysuj();
 }
 
 function htmlProjektu(p, f, w, dzis) {
@@ -954,9 +979,11 @@ document.addEventListener('click', e => {
     case 'luka': return akcja('/api/luka', { decyzja: el.dataset.decyzja });
     case 'nowy': ui.nowy = true; ui.dodajWybrane = false; break;
     case 'dodaj-wybrane': ui.dodajWybrane = !ui.dodajWybrane; ui.nowy = false; break;
+    case 'wyczysc-wybrane': return wyczyscWybrane();
+    case 'cofnij-wyczysc': return przywrocWybrane();
     case 'anuluj': ui.nowy = false; ui.edycja = null; zamknijZegar(); break;
-    case 'filtr': ui.filtr = id; zapamietaj('filtr', id); ui.dodajWybrane = false; break;
-    case 'gwiazdka': { const p = projekt(id); return akcja('/api/projekt/zmien', { id, wybrany: !(p && p.wybrany) }); }
+    case 'filtr': ui.filtr = id; zapamietaj('filtr', id); ui.dodajWybrane = false; ui.wyczyszczone = null; break;
+    case 'gwiazdka': ui.wyczyszczone = null; { const p = projekt(id); return akcja('/api/projekt/zmien', { id, wybrany: !(p && p.wybrany) }); }
     case 'menu': ui.menu = ui.menu === id ? null : id; break;
     case 'zmien-nazwe': ui.zmienNazwe = id; ui.menu = null; break;
     case 'zakoncz': ui.menu = null; return akcja('/api/projekt/zmien', { id, zakonczony: true });

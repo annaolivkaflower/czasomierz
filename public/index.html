@@ -165,8 +165,7 @@
   .notatka-sesji label { display: grid; gap: 4px; }
   .notatka-sesji textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 44px; padding: 6px 8px; border: 1px solid var(--linia); border-radius: 8px; background: var(--karta); color: var(--tekst); font: inherit; font-size: 13px; }
   .notatka-przyciski { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
-  .sesja { flex-wrap: wrap; }
-  .sesja-notatka { flex-basis: 100%; font-size: 12px; color: var(--przygaszony); white-space: pre-wrap; padding: 0 0 2px; }
+  .sesja-notatka { flex: 1; min-width: 0; font-size: 12px; color: var(--przygaszony); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sesje-widok { display: flex; gap: 6px; margin: 0 0 8px; }
   .sesje-widok .chip { font-size: 12px; padding: 3px 10px; }
   .sesje-dol { display: flex; justify-content: flex-end; padding-top: 6px; }
@@ -191,8 +190,8 @@
   .r-belka i { display: block; height: 100%; border-radius: 2px; }
   .sesje { margin: 6px 0 4px; border-left: 2px solid var(--linia); padding-left: 10px; cursor: default; }
   .sesja { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 3px 0; font-variant-numeric: tabular-nums; }
-  .sesja .kiedy { flex: 1; }
-  .sesja .ile { color: var(--przygaszony); }
+  .sesja .kiedy { flex: none; white-space: nowrap; }
+  .sesja .ile { color: var(--przygaszony); margin-left: auto; white-space: nowrap; }
   .sesja button { color: var(--przygaszony); font-size: 12px; padding: 2px 4px; }
   .sesja button:hover { color: var(--tekst); }
   .stopka { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
@@ -747,8 +746,8 @@ function htmlWgNotatek(pr, wpisy, razem) {
 function htmlSesji(w, bezNotatki) {
   const s = new Date(w.start), k = w.koniec ? new Date(w.koniec) : null;
   if (ui.edycja === w.id) return htmlZegaraSesji(w) + htmlNotatki(w) + (ui.dokladneSesji ? htmlDokladnejSesji(w) : '');
-  return `<div class="sesja"><span class="kiedy">${dataLadnie(s)}, ${godzina(s)}–${k ? godzina(k) : 'trwa'}${w.odjeto ? ` <span class="odjete">−${w.odjeto} min</span>` : ''}</span>
-    <span class="ile">${zegarOkresu(msWpisu(w), `data-wid="${w.id}"`)}</span><button data-akcja="edytuj-sesje" data-id="${w.id}" title="Popraw albo dopisz notatkę">✎</button>${w.notatka && !bezNotatki ? `<div class="sesja-notatka">${esc(w.notatka)}</div>` : ''}</div>`;
+  return `<div class="sesja"><span class="kiedy">${dataLadnie(s)}, ${godzina(s)}–${k ? godzina(k) : 'trwa'}${w.odjeto ? ` <span class="odjete">−${w.odjeto} min</span>` : ''}</span>${w.notatka && !bezNotatki ? `<span class="sesja-notatka" title="${esc(w.notatka)}">${esc(w.notatka.replace(/\s*\n\s*/g, ' · '))}</span>` : ''}
+    <span class="ile">${zegarOkresu(msWpisu(w), `data-wid="${w.id}"`)}</span><button data-akcja="edytuj-sesje" data-id="${w.id}" title="Popraw albo dopisz notatkę">✎</button></div>`;
 }
 
 // edycja sesji: odejmij / dodaj minuty, w srodku czas trwania sesji

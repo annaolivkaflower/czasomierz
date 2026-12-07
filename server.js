@@ -116,14 +116,14 @@ function wytnijCzas(projektId, od, doK, minuty) {
     if (b <= a) continue;
     wyciete += b - a;
     if (!w.koniec) {
-      if (s < od) nowe.push({ id: noweId(), projektId, start: w.start, koniec: iso(od), odjeto: w.odjeto });
+      if (s < od) nowe.push({ id: noweId(), projektId, start: w.start, koniec: iso(od), odjeto: w.odjeto, notatka: w.notatka });
       w.start = iso(doK);
       w.sygnal = iso(doK);
       delete w.odjeto;
     } else if (s >= od && k <= doK) {
       doUsuniecia.add(w);
     } else if (s < od && k > doK) {
-      nowe.push({ id: noweId(), projektId, start: iso(doK), koniec: w.koniec });
+      nowe.push({ id: noweId(), projektId, start: iso(doK), koniec: w.koniec, notatka: w.notatka });
       w.koniec = iso(od);
     } else if (s < od) {
       w.koniec = iso(od);
@@ -133,7 +133,7 @@ function wytnijCzas(projektId, od, doK, minuty) {
   }
   if (!wyciete) throw new Error('W ostatnich ' + minuty + ' min ten projekt nie był liczony — nie ma czego odjąć.');
   baza.wpisy = baza.wpisy.filter(w => !doUsuniecia.has(w));
-  for (const n of nowe) { if (!n.odjeto) delete n.odjeto; baza.wpisy.push(n); }
+  for (const n of nowe) { if (!n.odjeto) delete n.odjeto; if (!n.notatka) delete n.notatka; baza.wpisy.push(n); }
   // przyciete sesje: odjete minuty nie wieksze niz sesja, okruchy krotsze niz 10 s znikaja
   for (const w of baza.wpisy.filter(w => w.projektId === projektId && w.koniec)) {
     if (!w.odjeto) continue;
@@ -162,14 +162,18 @@ function dopiszCzas(projektId, od, doK) {
     bylo += Math.min(k, doK) - Math.max(s, od);
   }
   if (bylo >= doK - od - 1000) throw new Error('Ten czas jest już policzony dla tego projektu.');
+  // notatki laczonych sesji nie gina - zostaja razem w jednej
+  const notatka = [...new Set(zachodzace.map(w => w.notatka).filter(Boolean))].join('\n');
   const aktywna = zachodzace.find(w => !w.koniec);
   baza.wpisy = baza.wpisy.filter(w => !zachodzace.includes(w) || w === aktywna);
   if (aktywna) {
     aktywna.start = iso(start);
     if (odjeto) aktywna.odjeto = odjeto; else delete aktywna.odjeto;
+    if (notatka) aktywna.notatka = notatka;
   } else {
     const w = { id: noweId(), projektId, start: iso(start), koniec: iso(koniec) };
     if (odjeto) w.odjeto = odjeto;
+    if (notatka) w.notatka = notatka;
     baza.wpisy.push(w);
   }
 }
@@ -235,16 +239,16 @@ function opisWpisu(w) {
   const f = baza.firmy.find(f => f.id === p.firmaId) || { nazwa: '?' };
   const start = new Date(w.start);
   const koniec = w.koniec ? new Date(w.koniec) : new Date();
-  return { firma: f.nazwa, projekt: p.nazwa, start, koniec, ms: msWpisu(w), odjeto: w.odjeto || 0, trwa: !w.koniec };
+  return { firma: f.nazwa, projekt: p.nazwa, start, koniec, ms: msWpisu(w), odjeto: w.odjeto || 0, notatka: w.notatka || '', trwa: !w.koniec };
 }
 
 function zapiszRaporty() {
   const opisy = baza.wpisy.map(opisWpisu).sort((a, b) => a.start - b.start);
 
-  const sesje = [['Data', 'Dzień', 'Firma', 'Projekt', 'Od', 'Do', 'Czas', 'Godziny', 'Odjęte (min)']];
+  const sesje = [['Data', 'Dzień', 'Firma', 'Projekt', 'Od', 'Do', 'Czas', 'Godziny', 'Odjęte (min)', 'Notatka']];
   for (const o of opisy) {
     sesje.push([dzien(o.start), DNI[o.start.getDay()], o.firma, o.projekt, godzina(o.start),
-      o.trwa ? '(trwa)' : godzina(o.koniec), hmm(o.ms), dziesietnie(o.ms), o.odjeto || '']);
+      o.trwa ? '(trwa)' : godzina(o.koniec), hmm(o.ms), dziesietnie(o.ms), o.odjeto || '', o.notatka]);
   }
 
   const sumy = new Map();
@@ -451,6 +455,13 @@ const AKCJE = {
     if (koniec) w.koniec = koniec;
     w.projektId = projektId;
     if (proba.odjeto) w.odjeto = proba.odjeto; else delete w.odjeto;
+  },
+
+  // notatka do sesji: co zostalo zrobione / nad czym byla praca
+  'POST /api/wpis/notatka': d => {
+    const w = znajdz(baza.wpisy, d.id, 'wpis');
+    const t = String(d.notatka || '').replace(/\r\n/g, '\n').trim().slice(0, 2000);
+    if (t) w.notatka = t; else delete w.notatka;
   },
 
   // przycisk "-5 min": odejmuje (a przy cofaniu oddaje) minuty z danej sesji

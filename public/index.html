@@ -161,6 +161,12 @@
   .sesja-zegar .cz-baton { padding: 5px 6px; }
   .sesja-zegar .cz-zegar b { font-size: 17px; }
   .cz-dol-prawa { display: flex; align-items: center; gap: 8px; }
+  .notatka-sesji { display: grid; gap: 6px; margin: 0 0 10px; font-size: 12px; color: var(--przygaszony); }
+  .notatka-sesji label { display: grid; gap: 4px; }
+  .notatka-sesji textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 44px; padding: 6px 8px; border: 1px solid var(--linia); border-radius: 8px; background: var(--karta); color: var(--tekst); font: inherit; font-size: 13px; }
+  .notatka-przyciski { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+  .sesja { flex-wrap: wrap; }
+  .sesja-notatka { flex-basis: 100%; font-size: 12px; color: var(--przygaszony); white-space: pre-wrap; padding: 0 0 2px; }
   .sesje-dol { display: flex; justify-content: flex-end; padding-top: 6px; }
   .zakonczone-tytul { margin-top: 22px; color: var(--przygaszony); font-weight: 600; padding: 4px 0; }
   .proj.zakonczony { opacity: .7; }
@@ -707,9 +713,9 @@ function htmlRaportu() {
 
 function htmlSesji(w) {
   const s = new Date(w.start), k = w.koniec ? new Date(w.koniec) : null;
-  if (ui.edycja === w.id) return htmlZegaraSesji(w) + (ui.dokladneSesji ? htmlDokladnejSesji(w) : '');
+  if (ui.edycja === w.id) return htmlZegaraSesji(w) + htmlNotatki(w) + (ui.dokladneSesji ? htmlDokladnejSesji(w) : '');
   return `<div class="sesja"><span class="kiedy">${dataLadnie(s)}, ${godzina(s)}–${k ? godzina(k) : 'trwa'}${w.odjeto ? ` <span class="odjete">−${w.odjeto} min</span>` : ''}</span>
-    <span class="ile">${zegarOkresu(msWpisu(w), `data-wid="${w.id}"`)}</span><button data-akcja="edytuj-sesje" data-id="${w.id}" title="Popraw">✎</button></div>`;
+    <span class="ile">${zegarOkresu(msWpisu(w), `data-wid="${w.id}"`)}</span><button data-akcja="edytuj-sesje" data-id="${w.id}" title="Popraw albo dopisz notatkę">✎</button>${w.notatka ? `<div class="sesja-notatka">${esc(w.notatka)}</div>` : ''}</div>`;
 }
 
 // edycja sesji: odejmij / dodaj minuty, w srodku czas trwania sesji
@@ -731,6 +737,15 @@ function htmlZegaraSesji(w) {
     <div class="cz-dol"><button class="p maly niebezp" type="button" data-akcja="usun-sesje" data-id="${w.id}">Usuń tę sesję</button>
       <span class="cz-dol-prawa"><button type="button" class="link" data-akcja="dokladne-sesji">${ui.dokladneSesji ? 'schowaj dokładne godziny' : 'dokładne godziny…'}</button>
       <button class="p maly zwin" type="button" data-akcja="zwin-sesje" title="Schowaj edycję">▲ Zwiń</button></span></div>
+  </form>`;
+}
+
+// notatka: co w tej sesji zostalo zrobione
+function htmlNotatki(w) {
+  return `<form class="notatka-sesji" data-formularz="notatka" data-id="${w.id}">
+    <label>Notatka — co zostało zrobione, nad czym była praca
+      <textarea name="notatka" rows="2" maxlength="2000" placeholder="np. poprawki w projekcie okładki, rozmowa z klientem">${esc(w.notatka || '')}</textarea></label>
+    <div class="notatka-przyciski"><span class="notatka-stan" data-notatka-stan></span><button class="p maly glowny">Zapisz notatkę</button></div>
   </form>`;
 }
 
@@ -788,10 +803,10 @@ function htmlStopki(saDane) {
 
 function pobierzCsv() {
   const pole = t => /[;"\n]/.test(t) ? '"' + String(t).replace(/"/g, '""') + '"' : t;
-  const wiersze = [['Data', 'Firma', 'Projekt', 'Od', 'Do', 'Czas', 'Godziny', 'Odjęte (min)']];
+  const wiersze = [['Data', 'Firma', 'Projekt', 'Od', 'Do', 'Czas', 'Godziny', 'Odjęte (min)', 'Notatka']];
   for (const w of wpisyOkresu()) {
     const p = projekt(w.projektId), s = new Date(w.start);
-    wiersze.push([dzienIso(s), firma(p.firmaId).nazwa, p.nazwa, godzina(s), w.koniec ? godzina(new Date(w.koniec)) : '(trwa)', hmm(msWpisu(w)), dziesietnie(msWpisu(w)), w.odjeto || '']);
+    wiersze.push([dzienIso(s), firma(p.firmaId).nazwa, p.nazwa, godzina(s), w.koniec ? godzina(new Date(w.koniec)) : '(trwa)', hmm(msWpisu(w)), dziesietnie(msWpisu(w)), w.odjeto || '', w.notatka || '']);
   }
   const [od, doKiedy] = zakresOkresu();
   const pr = ui.raport !== 'wszystko' && projekt(ui.raport);
@@ -983,6 +998,9 @@ document.addEventListener('submit', async e => {
     let koniec = d.do ? naDzien(d.dzien, d.do) : null;
     if (koniec && d.do <= d.od) koniec = new Date(new Date(koniec).getTime() + 864e5).toISOString();
     ok = await api('/api/wpis/zmien', { id: f.dataset.id, start: naDzien(d.dzien, d.od), koniec, odjeto: Number(d.odjeto || 0) });
+    if (ok) ui.edycja = null;
+  } else if (f.dataset.formularz === 'notatka') {
+    ok = await api('/api/wpis/notatka', { id: f.dataset.id, notatka: d.notatka });
     if (ok) ui.edycja = null;
   } else if (f.dataset.formularz === 'sesja-czas') {
     const strona = stronaZegara(f, przycisk);

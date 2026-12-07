@@ -373,11 +373,11 @@ function htmlZegaraCzasu(p, fokus) {
     <div class="cz-dla">dla projektu <span class="kropka" style="color:${f.kolor};margin:0"></span><b title="${esc(p.nazwa)}">${esc(p.nazwa)}</b>
       <button type="button" class="zamknij" data-akcja="anuluj" title="Zamknij (Esc)">✕</button></div>
     <div class="cz-rzad">
-      <div class="cz-strona minus">Odejmij ostatnie
+      <div class="cz-strona minus">Odejmij ostatnie minuty
         <span class="cz-pole"><button class="cz-baton" value="minus" title="Odejmij wpisane minuty"><i class="znak-minus">−</i> Odejmij</button><input type="number" name="minus" min="1" max="1440" step="1" placeholder="0" ${fokus === 'minus' ? 'data-fokus' : ''}> min</span>
       </div>
       <div class="cz-zegar"><small>aktualny czas</small><b data-zegar="teraz">${godzinaSek(new Date(teraz()))}</b></div>
-      <div class="cz-strona plus">Dodaj ostatnie
+      <div class="cz-strona plus">Dodaj ostatnie minuty
         <span class="cz-pole"><input type="number" name="plus" min="1" max="1440" step="1" placeholder="0" ${fokus === 'plus' ? 'data-fokus' : ''}> min<button class="cz-baton" value="plus" title="Dodaj wpisane minuty"><i class="znak-plus">+</i> Dodaj</button></span>
       </div>
     </div>

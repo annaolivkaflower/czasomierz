@@ -42,10 +42,10 @@
   .t-info .t-odejmij { padding: 1px 7px; border-radius: 6px; font-size: 12px; margin-left: 2px; }
   /* zegar "odejmij / dopisz" - ostatnie minuty liczone od teraz */
   .czas-zegar { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--akcent-jasny); display: grid; gap: 8px; }
-  .cz-rzad { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+  .cz-rzad { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px; }
   .cz-strona { display: grid; gap: 4px; justify-items: center; font-size: 12px; color: var(--przygaszony); }
   .cz-strona .cz-pole { display: flex; align-items: center; gap: 4px; color: var(--tekst); white-space: nowrap; }
-  .cz-strona input { width: 46px; padding: 5px 4px; border: 1px solid var(--linia); border-radius: 7px; background: var(--karta); text-align: right; font-size: 14px; }
+  .cz-strona input { width: 38px; padding: 5px 4px; border: 1px solid var(--linia); border-radius: 7px; background: var(--karta); text-align: right; font-size: 14px; }
   .cz-baton { background: #7c5438; color: #fff; border: 0; border-radius: 7px; padding: 5px 8px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
   .cz-baton:hover { background: #64432c; }
   .cz-baton i { font-style: normal; font-weight: 800; font-size: 15px; line-height: 1; }
@@ -54,7 +54,7 @@
   .cz-zegar { text-align: center; }
   .jedn { white-space: nowrap; font-variant-numeric: tabular-nums; }
   .jedn i { font-style: normal; font-size: max(.55em, 11px); font-weight: 400; opacity: .7; margin-left: .08em; }
-  .cz-zegar b { display: block; font-size: 24px; font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .cz-zegar b { display: block; font-size: 19px; font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1.1; }
   .cz-zegar small { color: var(--przygaszony); font-size: 11px; }
   .cz-podglad { font-size: 12px; color: var(--przygaszony); text-align: center; min-height: 1.4em; }
   .cz-podglad b { color: var(--tekst); font-variant-numeric: tabular-nums; }
@@ -348,7 +348,7 @@ function rysujTeraz() {
       <div class="t-firma" style="color:var(--przygaszony)">Przerwa</div>
       <div class="t-projekt" style="color:var(--przygaszony)">Teraz nic nie jest liczone</div>
       <div class="t-rzad">
-        <div class="t-zegar">0:00:00</div>
+        <div class="t-zegar">${czasHtml(0)}</div>
         ${projektZegara() ? przyciskCzasu() : ''}
         ${p ? `<button class="t-przycisk wznow" data-akcja="start" data-id="${p.id}" title="Wróć do: ${esc(p.nazwa)}">▶ ${esc(p.nazwa)}</button>` : ''}
       </div>
@@ -389,7 +389,7 @@ function htmlZegaraCzasu(p, fokus) {
       <div class="cz-strona minus">Odejmij ostatnie minuty
         <span class="cz-pole"><button class="cz-baton" value="minus" title="Odejmij wpisane minuty"><i class="znak-minus">−</i> Odejmij</button><input type="number" name="minus" min="1" max="1440" step="1" placeholder="0" ${fokus === 'minus' ? 'data-fokus' : ''}> min</span>
       </div>
-      <div class="cz-zegar"><small>Aktualny czas</small><b data-zegar="teraz">${godzinaSek(new Date(teraz()))}</b></div>
+      <div class="cz-zegar"><small>Aktualny czas</small><b data-zegar="teraz">${godzinaHtml(new Date(teraz()))}</b></div>
       <div class="cz-strona plus">Dodaj ostatnie minuty
         <span class="cz-pole"><input type="number" name="plus" min="1" max="1440" step="1" placeholder="0" ${fokus === 'plus' ? 'data-fokus' : ''}> min<button class="cz-baton" value="plus" title="Dodaj wpisane minuty"><i class="znak-plus">+</i> Dodaj</button></span>
       </div>
@@ -400,7 +400,7 @@ function htmlZegaraCzasu(p, fokus) {
   </form>`;
 }
 
-const godzinaSek = d => godzina(d) + ':' + dwa(d.getSeconds());
+const godzinaHtml = d => '<span class="jedn">' + dwa(d.getHours()) + '<i>h</i> ' + dwa(d.getMinutes()) + '<i>m</i> ' + dwa(d.getSeconds()) + '<i>s</i></span>';
 
 // ile czasu danego projektu (albo innych projektow) przypada na przedzial od-doK
 function nakladanie(od, doK, warunek) {
@@ -818,7 +818,7 @@ function tykaj() {
       case 'p-dzis': if (w && el.dataset.id === w.projektId) el.innerHTML = czasHtml(sumaProjektu(w.projektId, dzis), false); break;
       case 'p-razem': if (w && el.dataset.id === w.projektId) el.innerHTML = czasHtml(sumaProjektu(w.projektId), false); break;
       case 'okres': if (w) el.innerHTML = czasHtml(sumaOkresu(el.dataset)); break;
-      case 'teraz': el.textContent = godzinaSek(new Date(teraz())); break;
+      case 'teraz': el.innerHTML = godzinaHtml(new Date(teraz())); break;
     }
   }
   document.querySelectorAll('form[data-formularz="czas"]').forEach(podgladCzasu);

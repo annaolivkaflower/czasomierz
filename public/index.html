@@ -42,15 +42,17 @@
   .t-info .t-odejmij { padding: 1px 7px; border-radius: 6px; font-size: 12px; margin-left: 2px; }
   /* zegar "odejmij / dopisz" - ostatnie minuty liczone od teraz */
   .czas-zegar { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--akcent-jasny); display: grid; gap: 8px; }
-  .cz-rzad { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; }
+  .cz-rzad { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
   .cz-strona { display: grid; gap: 4px; justify-items: center; font-size: 12px; color: var(--przygaszony); }
-  .cz-strona .cz-pole { display: flex; align-items: center; gap: 4px; color: var(--tekst); }
-  .cz-strona input { width: 62px; padding: 5px 6px; border: 1px solid var(--linia); border-radius: 7px; background: var(--karta); text-align: right; font-size: 14px; }
-  .cz-strona .p { width: 100%; max-width: 120px; }
-  .cz-strona.minus .p { color: var(--stop); font-weight: 600; }
-  .cz-strona.plus .p { background: var(--akcent); border-color: var(--akcent); color: var(--na-akcencie); font-weight: 600; }
+  .cz-strona .cz-pole { display: flex; align-items: center; gap: 4px; color: var(--tekst); white-space: nowrap; }
+  .cz-strona input { width: 46px; padding: 5px 4px; border: 1px solid var(--linia); border-radius: 7px; background: var(--karta); text-align: right; font-size: 14px; }
+  .cz-baton { background: #7c5438; color: #fff; border: 0; border-radius: 7px; padding: 5px 8px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .cz-baton:hover { background: #64432c; }
+  .cz-baton i { font-style: normal; font-weight: 800; font-size: 15px; line-height: 1; }
+  .cz-baton .znak-minus { color: #8fe08a; }
+  .cz-baton .znak-plus { color: #ff7f6e; }
   .cz-zegar { text-align: center; }
-  .cz-zegar b { display: block; font-size: 26px; font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .cz-zegar b { display: block; font-size: 24px; font-weight: 300; font-variant-numeric: tabular-nums; line-height: 1.1; }
   .cz-zegar small { color: var(--przygaszony); font-size: 11px; }
   .cz-podglad { font-size: 12px; color: var(--przygaszony); text-align: center; min-height: 1.4em; }
   .cz-podglad b { color: var(--tekst); font-variant-numeric: tabular-nums; }
@@ -372,13 +374,11 @@ function htmlZegaraCzasu(p, fokus) {
       <button type="button" class="zamknij" data-akcja="anuluj" title="Zamknij (Esc)">✕</button></div>
     <div class="cz-rzad">
       <div class="cz-strona minus">Odejmij ostatnie
-        <span class="cz-pole"><input type="number" name="minus" min="1" max="1440" step="1" placeholder="0" ${fokus === 'minus' ? 'data-fokus' : ''}> min</span>
-        <button class="p maly" value="minus">− Odejmij</button>
+        <span class="cz-pole"><button class="cz-baton" value="minus" title="Odejmij wpisane minuty"><i class="znak-minus">−</i> Odejmij</button><input type="number" name="minus" min="1" max="1440" step="1" placeholder="0" ${fokus === 'minus' ? 'data-fokus' : ''}> min</span>
       </div>
       <div class="cz-zegar"><b data-zegar="teraz">${godzinaSek(new Date(teraz()))}</b><small>teraz</small></div>
-      <div class="cz-strona plus">Dopisz ostatnie
-        <span class="cz-pole"><input type="number" name="plus" min="1" max="1440" step="1" placeholder="0" ${fokus === 'plus' ? 'data-fokus' : ''}> min</span>
-        <button class="p maly" value="plus">+ Dopisz</button>
+      <div class="cz-strona plus">Dodaj ostatnie
+        <span class="cz-pole"><input type="number" name="plus" min="1" max="1440" step="1" placeholder="0" ${fokus === 'plus' ? 'data-fokus' : ''}> min<button class="cz-baton" value="plus" title="Dodaj wpisane minuty"><i class="znak-plus">+</i> Dodaj</button></span>
       </div>
     </div>
     <div class="cz-podglad" data-podglad>Wpisz liczbę minut — pokażę, od której do której godziny.</div>
@@ -884,6 +884,12 @@ document.addEventListener('focusout', e => {
   if (e.target.dataset && e.target.dataset.zmiana && ui.zmienNazwe) setTimeout(() => { if (ui.zmienNazwe) { ui.zmienNazwe = null; rysuj(); } }, 150);
 });
 
+// zapamietaj, ktory baton zegara kliknieto (Enter w polu tez "klika" pierwszy przycisk formularza)
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.cz-baton');
+  if (b && b.form && e.detail > 0) b.form.dataset.klik = b.value; // detail 0 = Enter w polu, nie mysz
+}, true);
+
 document.addEventListener('submit', async e => {
   e.preventDefault();
   const f = e.target, d = Object.fromEntries(new FormData(f));
@@ -904,11 +910,12 @@ document.addEventListener('submit', async e => {
     ok = await api('/api/wpis/zmien', { id: f.dataset.id, start: naDzien(d.dzien, d.od), koniec, odjeto: Number(d.odjeto || 0) });
     if (ok) ui.edycja = null;
   } else if (f.dataset.formularz === 'czas') {
-    // Enter w polu liczy sie dla tej strony, w ktorej sie pisze; inaczej - kliknietego przycisku
+    // klikniety baton decyduje sam; Enter w polu liczy sie dla tej strony, w ktorej sie pisze
     const fokus = document.activeElement && document.activeElement.name;
-    const strona = fokus === 'minus' || fokus === 'plus' ? fokus : przycisk && przycisk.value;
+    const strona = f.dataset.klik || (fokus === 'minus' || fokus === 'plus' ? fokus : przycisk && przycisk.value);
+    delete f.dataset.klik;
     const minuty = Number(d[strona]);
-    if (!minuty) { pokazBlad('Wpisz liczbę minut po stronie „' + (strona === 'plus' ? 'Dopisz' : 'Odejmij') + '”.'); return; }
+    if (!minuty) { pokazBlad('Wpisz liczbę minut po stronie „' + (strona === 'plus' ? 'Dodaj' : 'Odejmij') + '”.'); return; }
     ok = await api('/api/czas', { projektId: f.dataset.id, minuty, kierunek: strona === 'plus' ? 'dopisz' : 'odejmij' });
     if (ok) zamknijZegar();
   }

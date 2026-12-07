@@ -43,6 +43,8 @@ albo `Czasomierz.vbs`. Autostart wyłącza **`Odinstaluj-autostart.bat`** (dane 
 - **★ Wybrane** — kliknij ☆ przy projekcie, żeby dodać go do wybranych (gwiazdka zrobi się złota).
   Chip **★ Wybrane** pokazuje tylko te zadania, z różnych firm naraz, więc przeskakujesz między nimi
   jednym kliknięciem ▶. Nowy projekt założony w tym widoku od razu trafia do wybranych.
+  W widoku **★ Wybrane** przycisk **☆ Dodaj istniejące projekty** pokazuje projekty wszystkich firm —
+  kliknięcie dodaje projekt do wybranych. Czas dalej liczy się temu samemu projektowi w jego firmie.
 - Pod **⋯** przy projekcie: zmiana nazwy i **Projekt skończony** — projekt znika z listy, ale jego czas zostaje
   w raporcie. Zakończone projekty są na dole listy i można je przywrócić.
 - Ołówek przy nazwie firmy zmienia jej nazwę.

@@ -172,6 +172,21 @@
   .gwiazdka:hover { opacity: 1; }
   .gwiazdka.tak { color: #c08a2e; opacity: 1; }
   .chip-wybrane { font-weight: 600; }
+  .nowe-dwa { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .nowe-dwa .nowy { padding: 11px 6px; }
+  .dodaj-wybrane { background: var(--karta); border: 1px solid var(--linia); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; }
+  .dw-tytul { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .dw-tytul span { font-size: 12px; color: var(--przygaszony); }
+  .dw-tytul .zamknij { margin-left: auto; width: 26px; height: 26px; font-size: 13px; }
+  .dw-firma { font-size: 12px; font-weight: 700; margin: 10px 0 4px; display: flex; align-items: center; gap: 6px; }
+  .dw-proj { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 7px 8px; border: 1px solid var(--linia); border-radius: 8px; background: var(--tlo); margin-bottom: 4px; cursor: pointer; font: inherit; color: var(--tekst); }
+  .dw-proj:hover { border-color: var(--akcent); }
+  .dw-proj:hover .dw-gw { color: #c08a2e; }
+  .dw-gw { color: var(--przygaszony); font-size: 16px; }
+  .dw-nazwa { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dw-czas { font-size: 12px; color: var(--przygaszony); white-space: nowrap; }
+  .dw-pusto { font-size: 13px; color: var(--przygaszony); padding: 6px 0; }
+  .dw-dol { display: flex; justify-content: flex-end; margin-top: 8px; }
   .sesje-dol { display: flex; justify-content: flex-end; padding-top: 6px; }
   .zakonczone-tytul { margin-top: 22px; color: var(--przygaszony); font-weight: 600; padding: 4px 0; }
   .proj.zakonczony { opacity: .7; }
@@ -242,7 +257,8 @@ const ui = {
   pokazZakonczone: false,
   okres: pamietane('okres', 'tydzien'),
   sesjeWg: pamietane('sesjeWg', 'kolej'), // raport projektu: sesje po kolei albo wedlug notatek
-  rozwinieteNotatki: new Set(),  // grupy notatek rozwiniete w raporcie projektu
+  rozwinieteNotatki: new Set(),
+  dodajWybrane: false,           // w widoku "Wybrane" otwarta lista projektow do dodania  // grupy notatek rozwiniete w raporcie projektu
   od: '', do: '',
   rozwiniete: new Set(),         // projekty rozwiniete w raporcie
   edycja: null,                  // id edytowanej sesji
@@ -491,7 +507,10 @@ function htmlProjektow() {
     h += '</div>';
   }
 
-  h += ui.nowy ? htmlNowegoProjektu() : '<button class="nowy" data-akcja="nowy">+ Nowy projekt</button>';
+  if (tylkoWybrane && ui.dodajWybrane) h += htmlDodawaniaWybranych();
+  else if (ui.nowy) h += htmlNowegoProjektu();
+  else if (tylkoWybrane) h += `<div class="nowe-dwa"><button class="nowy" data-akcja="dodaj-wybrane">☆ Dodaj istniejące projekty</button><button class="nowy" data-akcja="nowy">+ Nowy projekt</button></div>`;
+  else h += '<button class="nowy" data-akcja="nowy">+ Nowy projekt</button>';
 
   const widoczneFirmy = firmyZProjektami.filter(f => !ui.filtr || tylkoWybrane || f.id === ui.filtr);
   let jakiekolwiek = false;
@@ -537,6 +556,25 @@ function htmlProjektow() {
     }
   }
   return h;
+}
+
+// lista projektow spoza wybranych, pogrupowana wedlug firm: klikniecie dodaje projekt do wybranych
+// (to tylko znacznik - czas dalej liczy sie temu samemu projektowi w jego firmie)
+function htmlDodawaniaWybranych() {
+  let h = '<div class="dodaj-wybrane"><div class="dw-tytul"><b>Dodaj do wybranych</b><span>kliknij projekt — czas dalej liczy się w jego firmie</span><button class="zamknij" data-akcja="dodaj-wybrane" title="Gotowe (Esc)">✕</button></div>';
+  let jakies = false;
+  for (const f of S.firmy) {
+    const lista = S.projekty.filter(p => p.firmaId === f.id && !p.zakonczony && !p.wybrany)
+      .sort((a, b) => (ostatniaPraca(b.id) || b.utworzony).localeCompare(ostatniaPraca(a.id) || a.utworzony));
+    if (!lista.length) continue;
+    jakies = true;
+    h += `<div class="dw-firma"><span class="kropka" style="color:${f.kolor}"></span>${esc(f.nazwa)}</div>`;
+    for (const p of lista) {
+      h += `<button class="dw-proj" data-akcja="gwiazdka" data-id="${p.id}"><span class="dw-gw">☆</span><span class="dw-nazwa">${esc(p.nazwa)}</span><span class="dw-czas">razem ${czasHtml(sumaProjektu(p.id), false)}</span></button>`;
+    }
+  }
+  if (!jakies) h += '<div class="dw-pusto">Wszystkie trwające projekty są już w wybranych.</div>';
+  return h + '<div class="dw-dol"><button class="p glowny maly" data-akcja="dodaj-wybrane">Gotowe</button></div></div>';
 }
 
 function htmlProjektu(p, f, w, dzis) {
@@ -909,9 +947,10 @@ document.addEventListener('click', e => {
     case 'dokladne': ui.dokladne = !ui.dokladne; break;
     case 'odejmij': return akcja('/api/wpis/odejmij', { id, minuty: Number(el.dataset.minuty) });
     case 'luka': return akcja('/api/luka', { decyzja: el.dataset.decyzja });
-    case 'nowy': ui.nowy = true; break;
+    case 'nowy': ui.nowy = true; ui.dodajWybrane = false; break;
+    case 'dodaj-wybrane': ui.dodajWybrane = !ui.dodajWybrane; ui.nowy = false; break;
     case 'anuluj': ui.nowy = false; ui.edycja = null; zamknijZegar(); break;
-    case 'filtr': ui.filtr = id; zapamietaj('filtr', id); break;
+    case 'filtr': ui.filtr = id; zapamietaj('filtr', id); ui.dodajWybrane = false; break;
     case 'gwiazdka': { const p = projekt(id); return akcja('/api/projekt/zmien', { id, wybrany: !(p && p.wybrany) }); }
     case 'menu': ui.menu = ui.menu === id ? null : id; break;
     case 'zmien-nazwe': ui.zmienNazwe = id; ui.menu = null; break;
@@ -1001,8 +1040,8 @@ document.addEventListener('keydown', e => {
       ui.zmienNazwe = null;
       akcja(rodzaj === 'p' ? '/api/projekt/zmien' : '/api/firma/zmien', { id, nazwa: el.value });
     } else if (e.key === 'Escape') { ui.zmienNazwe = null; rysuj(); }
-  } else if (e.key === 'Escape' && (ui.nowy || ui.edycja || ui.czas || ui.kolor)) {
-    ui.nowy = false; ui.edycja = null; ui.kolor = null; zamknijZegar(); rysuj();
+  } else if (e.key === 'Escape' && (ui.nowy || ui.edycja || ui.czas || ui.kolor || ui.dodajWybrane)) {
+    ui.nowy = false; ui.dodajWybrane = false; ui.edycja = null; ui.kolor = null; zamknijZegar(); rysuj();
   } else if (e.key === 'Escape' && ui.raport) {
     zamknijRaport(); rysuj();
   }

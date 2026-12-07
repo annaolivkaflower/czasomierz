@@ -68,6 +68,9 @@
   .link { color: var(--akcent); text-decoration: underline; padding: 0; font-size: inherit; }
   .odjete { color: var(--stop); }
   .bezczynny .t-zegar { color: var(--przygaszony); }
+  .zegar-duzy { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .zegar-duzy i { font-style: normal; font-size: .42em; font-weight: 400; margin-left: .04em; vertical-align: baseline; }
+  .zegar-duzy b { font-weight: 600; margin: 0 .16em; position: relative; top: -.06em; }
   .kropka { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; }
   .liczy .kropka { animation: puls 1.6s infinite; }
   @keyframes puls { 50% { opacity: .25; } }
@@ -303,6 +306,8 @@ const hmm = ms => { const m = Math.floor(ms / 60000); return Math.floor(m / 60) 
 // czas trwania z jednostkami: "1h 23m 05s" (tekst) albo z malymi literami jednostek (html)
 const czesci = (ms, sek) => { const t = Math.floor(ms / 1000); const c = [[Math.floor(t / 3600), 'h'], [dwa(Math.floor(t / 60) % 60), 'm']]; if (sek) c.push([dwa(t % 60), 's']); return c; };
 const czasTekst = (ms, sek = true) => czesci(ms, sek).map(([n, j]) => n + j).join(' ');
+// duzy licznik na gorze: 00h : 00m : 00s
+const czasZegara = ms => { const t = Math.floor(ms / 1000); return '<span class="zegar-duzy">' + dwa(Math.floor(t / 3600)) + '<i>h</i><b>:</b>' + dwa(Math.floor(t / 60) % 60) + '<i>m</i><b>:</b>' + dwa(t % 60) + '<i>s</i></span>'; };
 const czasHtml = (ms, sek = true) => '<span class="jedn">' + czesci(ms, sek).map(([n, j]) => n + '<i>' + j + '</i>').join(' ') + '</span>';
 const hmmss = ms => { const s = Math.floor(ms / 1000); return Math.floor(s / 3600) + ':' + dwa(Math.floor(s / 60) % 60) + ':' + dwa(s % 60); };
 const godzina = d => dwa(d.getHours()) + ':' + dwa(d.getMinutes());
@@ -377,7 +382,7 @@ function rysujTeraz() {
       <div class="t-firma" style="color:var(--przygaszony)">Przerwa</div>
       <div class="t-projekt" style="color:var(--przygaszony)">Teraz nic nie jest liczone</div>
       <div class="t-rzad">
-        <div class="t-zegar">${czasHtml(0)}</div>
+        <div class="t-zegar">${czasZegara(0)}</div>
         ${projektZegara() ? przyciskCzasu() : ''}
         ${p ? `<button class="t-przycisk wznow" data-akcja="start" data-id="${p.id}" title="Wróć do: ${esc(p.nazwa)}">▶ ${esc(p.nazwa)}</button>` : ''}
       </div>
@@ -907,7 +912,7 @@ function tykaj() {
   const dzisRazem = S.wpisy.filter(x => new Date(x.start) >= dzis).reduce((s, x) => s + msWpisu(x), 0);
   for (const el of document.querySelectorAll('[data-zegar]')) {
     switch (el.dataset.zegar) {
-      case 'sesja': el.innerHTML = w ? czasHtml(msWpisu(w)) : ''; break;
+      case 'sesja': el.innerHTML = w ? czasZegara(msWpisu(w)) : ''; break;
       case 'projekt-dzis': el.innerHTML = w ? czasHtml(sumaProjektu(w.projektId, dzis), false) : ''; break;
       case 'dzis': el.innerHTML = czasHtml(dzisRazem, false); break;
       case 'p-dzis': if (w && el.dataset.id === w.projektId) el.innerHTML = czasHtml(sumaProjektu(w.projektId, dzis), false); break;

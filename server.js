@@ -406,12 +406,15 @@ const AKCJE = {
       p = { id: noweId(), firmaId: firma.id, nazwa, zakonczony: false, utworzony: teraz() };
       baza.projekty.push(p);
     }
+    if (d.wybrany) p.wybrany = true;
     if (d.zacznij) rozpocznij(p.id, teraz());
   },
 
   'POST /api/projekt/zmien': d => {
     const p = znajdz(baza.projekty, d.id, 'projekt');
     if (d.nazwa !== undefined) p.nazwa = tekst(d.nazwa, 'nazwę projektu');
+    // "Wybrane": zadania, nad ktorymi pracuje sie teraz (z roznych firm)
+    if (d.wybrany !== undefined) { if (d.wybrany) p.wybrany = true; else delete p.wybrany; }
     if (d.zakonczony !== undefined) {
       p.zakonczony = !!d.zakonczony;
       const w = aktywny();

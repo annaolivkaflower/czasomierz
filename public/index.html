@@ -168,6 +168,10 @@
   .sesja-notatka { flex: 1; min-width: 0; font-size: 12px; color: var(--przygaszony); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sesje-widok { display: flex; gap: 6px; margin: 0 0 8px; }
   .sesje-widok .chip { font-size: 12px; padding: 3px 10px; }
+  .gwiazdka { background: none; border: 0; cursor: pointer; font-size: 17px; line-height: 1; padding: 4px 2px; color: var(--przygaszony); opacity: .45; }
+  .gwiazdka:hover { opacity: 1; }
+  .gwiazdka.tak { color: #c08a2e; opacity: 1; }
+  .chip-wybrane { font-weight: 600; }
   .sesje-dol { display: flex; justify-content: flex-end; padding-top: 6px; }
   .zakonczone-tytul { margin-top: 22px; color: var(--przygaszony); font-weight: 600; padding: 4px 0; }
   .proj.zakonczony { opacity: .7; }
@@ -473,12 +477,15 @@ function htmlProjektow() {
   const dzis = poczatekDnia(teraz());
   const w = aktywny();
   const firmyZProjektami = S.firmy.filter(f => S.projekty.some(p => p.firmaId === f.id));
-  if (ui.filtr && !firmyZProjektami.some(f => f.id === ui.filtr)) ui.filtr = '';
+  const tylkoWybrane = ui.filtr === 'wybrane';
+  if (ui.filtr && !tylkoWybrane && !firmyZProjektami.some(f => f.id === ui.filtr)) ui.filtr = '';
+  const ileWybranych = S.projekty.filter(p => p.wybrany && !p.zakonczony).length;
 
   let h = '';
-  if (firmyZProjektami.length > 1) {
+  if (S.projekty.length) {
     h += '<div class="chipy"><button class="chip ' + (ui.filtr ? '' : 'wybrany') + '" data-akcja="filtr" data-id="">Wszystkie</button>';
-    for (const f of firmyZProjektami) {
+    h += `<button class="chip chip-wybrane ${tylkoWybrane ? 'wybrany' : ''}" data-akcja="filtr" data-id="wybrane" title="Tylko zadania oznaczone gwiazdką ★">★ Wybrane${ileWybranych ? ` (${ileWybranych})` : ''}</button>`;
+    if (firmyZProjektami.length > 1) for (const f of firmyZProjektami) {
       h += `<button class="chip ${ui.filtr === f.id ? 'wybrany' : ''}" data-akcja="filtr" data-id="${f.id}"><span class="kropka" style="color:${f.kolor}"></span>${esc(f.nazwa)}</button>`;
     }
     h += '</div>';
@@ -486,10 +493,10 @@ function htmlProjektow() {
 
   h += ui.nowy ? htmlNowegoProjektu() : '<button class="nowy" data-akcja="nowy">+ Nowy projekt</button>';
 
-  const widoczneFirmy = firmyZProjektami.filter(f => !ui.filtr || f.id === ui.filtr);
+  const widoczneFirmy = firmyZProjektami.filter(f => !ui.filtr || tylkoWybrane || f.id === ui.filtr);
   let jakiekolwiek = false;
   for (const f of widoczneFirmy) {
-    const projekty = S.projekty.filter(p => p.firmaId === f.id && !p.zakonczony)
+    const projekty = S.projekty.filter(p => p.firmaId === f.id && !p.zakonczony && (!tylkoWybrane || p.wybrany))
       .sort((a, b) => (ostatniaPraca(b.id) || b.utworzony).localeCompare(ostatniaPraca(a.id) || a.utworzony));
     if (!projekty.length) continue;
     jakiekolwiek = true;
@@ -507,13 +514,15 @@ function htmlProjektow() {
     for (const p of projekty) h += htmlProjektu(p, f, w, dzis);
   }
 
-  if (!jakiekolwiek && !ui.nowy) {
+  if (!jakiekolwiek && !ui.nowy && tylkoWybrane) {
+    h += '<div class="pusto">Nie masz jeszcze wybranych zadań.<br>Kliknij <b>☆</b> przy projekcie (w widoku <b>Wszystkie</b>), żeby dodać go do wybranych.</div>';
+  } else if (!jakiekolwiek && !ui.nowy) {
     h += S.projekty.length
       ? '<div class="pusto">Wszystkie projekty są zakończone.</div>'
       : '<div class="pusto">Nie ma jeszcze żadnych projektów.<br>Kliknij <b>+ Nowy projekt</b>, wpisz firmę i nazwę — licznik ruszy od razu.</div>';
   }
 
-  const zakonczone = S.projekty.filter(p => p.zakonczony && (!ui.filtr || p.firmaId === ui.filtr));
+  const zakonczone = tylkoWybrane ? [] : S.projekty.filter(p => p.zakonczony && (!ui.filtr || p.firmaId === ui.filtr));
   if (zakonczone.length) {
     h += `<button class="zakonczone-tytul" data-akcja="pokaz-zakonczone">${ui.pokazZakonczone ? '▾' : '▸'} Zakończone projekty (${zakonczone.length})</button>`;
     if (ui.pokazZakonczone) {
@@ -544,6 +553,7 @@ function htmlProjektu(p, f, w, dzis) {
   }
   h += `<div class="czasy">dziś <span data-zegar="p-dzis" data-id="${p.id}">${czasHtml(sumaProjektu(p.id, dzis), false)}</span> · razem <span data-zegar="p-razem" data-id="${p.id}">${czasHtml(sumaProjektu(p.id), false)}</span></div>
     </div>
+    <button class="gwiazdka ${p.wybrany ? 'tak' : ''}" data-akcja="gwiazdka" data-id="${p.id}" title="${p.wybrany ? 'Usuń z wybranych' : 'Dodaj do wybranych — zadań, nad którymi teraz pracujesz'}">${p.wybrany ? '★' : '☆'}</button>
     ${przyciskRaportu(p)}
     <button class="menu" data-akcja="menu" data-id="${p.id}" title="Więcej">⋯</button>
   </div>`;
@@ -570,7 +580,7 @@ function htmlPalety(wybrany, id) {
 const kolorDlaNowejFirmy = () => (S.paleta || [])[S.firmy.length % ((S.paleta || []).length || 1)] || '';
 
 function htmlNowegoProjektu() {
-  const domyslna = ui.filtr || (S.firmy.length ? ostatniaFirma() : '');
+  const domyslna = (ui.filtr !== 'wybrane' && ui.filtr) || (S.firmy.length ? ostatniaFirma() : '');
   const opcje = S.firmy.map(f => `<option value="${f.id}" ${f.id === domyslna ? 'selected' : ''}>${esc(f.nazwa)}</option>`).join('');
   const bezFirm = !S.firmy.length;
   return `<form class="formularz" data-formularz="nowy">
@@ -902,6 +912,7 @@ document.addEventListener('click', e => {
     case 'nowy': ui.nowy = true; break;
     case 'anuluj': ui.nowy = false; ui.edycja = null; zamknijZegar(); break;
     case 'filtr': ui.filtr = id; zapamietaj('filtr', id); break;
+    case 'gwiazdka': { const p = projekt(id); return akcja('/api/projekt/zmien', { id, wybrany: !(p && p.wybrany) }); }
     case 'menu': ui.menu = ui.menu === id ? null : id; break;
     case 'zmien-nazwe': ui.zmienNazwe = id; ui.menu = null; break;
     case 'zakoncz': ui.menu = null; return akcja('/api/projekt/zmien', { id, zakonczony: true });
@@ -1021,7 +1032,7 @@ document.addEventListener('submit', async e => {
   const naDzien = (dzien, czas) => new Date(dzien + 'T' + czas).toISOString();
   let ok = false;
   if (f.dataset.formularz === 'nowy') {
-    ok = await api('/api/projekt', { firmaId: d.firmaId || '', nowaFirma: d.nowaFirma, kolor: d.kolor, nazwa: d.nazwa, zacznij: !przycisk || przycisk.value === '1' });
+    ok = await api('/api/projekt', { firmaId: d.firmaId || '', nowaFirma: d.nowaFirma, kolor: d.kolor, nazwa: d.nazwa, wybrany: ui.filtr === 'wybrane', zacznij: !przycisk || przycisk.value === '1' });
     if (ok) ui.nowy = false;
   } else if (f.dataset.formularz === 'reczny') {
     let koniec = naDzien(d.dzien, d.do);
